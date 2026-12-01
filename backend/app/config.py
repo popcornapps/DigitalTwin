@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, date
 from pathlib import Path
 
+import joblib
+
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = BACKEND_ROOT / 'data'
 MODEL_DIR = BACKEND_ROOT / 'models'
@@ -104,6 +106,28 @@ PLANT_PERIOD_GROUP_BY_VALUES = ('shift', 'day', 'month')
 # batch_start_datetime itself stays stored as real UTC (a timestamptz
 # column), only the bucketing conversion happens at read time.
 PLANT_TIMEZONE_UTC_OFFSET_MINUTES = 330
+
+
+def load_model(path):
+    """Loads a trained RandomForest (app.state's live model, app.live.
+    kpi_prediction_agent's own) and pins it to a single thread.
+
+    Both were trained with n_jobs=-1 (tuned for build-time parallelism), but
+    this container has far fewer cores available at inference time. The
+    exact mechanism by which that oversubscription produces scikit-learn's
+    own internal `sklearn.utils.parallel` UserWarning isn't fully pinned
+    down - reading the installed sklearn source and reproducing locally
+    didn't confirm the warning is actually n_jobs-dependent - but n_jobs=1 is
+    kept regardless because it measurably speeds up prediction here (no
+    thread-pool dispatch overhead for a single-row predict), and
+    app.logging_filters.suppress_sklearn_parallel_warning() is what actually
+    guarantees the warning stops flooding Log Analytics, independent of this.
+    set_params() is used instead of a raw `model.n_jobs = 1` attribute write
+    so the value is validated the way scikit-learn's own API expects.
+    """
+    model = joblib.load(path)
+    model.set_params(n_jobs=1)
+    return model
 
 
 def plant_local_date(moment: datetime) -> date:

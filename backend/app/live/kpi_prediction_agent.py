@@ -73,10 +73,9 @@ calibrated to the real golden batch in the first place.
 import concurrent.futures
 import json
 
-import joblib
 import numpy as np
 
-from app.config import MODEL_DIR, PARAMETER_LABELS, PARAMETER_UNITS
+from app.config import MODEL_DIR, PARAMETER_LABELS, PARAMETER_UNITS, load_model
 from app.live import ai_mode, config as live_config
 from app.live import golden_reference
 from app.live import kpi_llm_agent
@@ -515,9 +514,7 @@ def _load():
     global _model_cache, _manifest_cache
     if _model_cache is None:
         _manifest_cache = json.loads(MANIFEST_PATH.read_text())
-        _model_cache = joblib.load(MODEL_PATH)
-        # See app/state.py's identical fix for why this is forced to 1.
-        _model_cache.n_jobs = 1
+        _model_cache = load_model(MODEL_PATH)
     # golden_reference.golden_final_kpis() has its own cache, and PAR-GOLDEN's
     # batch_kpis row is a fixed reference - fetched via the shared module
     # every call is cheap (cache hit after the first), and keeps this
@@ -675,9 +672,11 @@ def predict_kpis(running_batch_id: str, elapsed_minutes: int, plant: str) -> dic
         return None
 
     model, manifest, golden = _load()
-    x = np.array([[feature_row[c] for c in manifest['feature_columns']]])
-    point_pred = model.predict(x)[0]
-    tree_preds = np.stack([tree.predict(x) for tree in model.estimators_])[:, 0, :]
+    # dtype=float32 matches what the forest's own predict() would cast to -
+    # required since check_input=False below skips that per-tree.
+    x = np.array([[feature_row[c] for c in manifest['feature_columns']]], dtype=np.float32)
+    tree_preds = np.stack([tree.predict(x, check_input=False) for tree in model.estimators_])[:, 0, :]
+    point_pred = tree_preds.mean(axis=0)
     ci_low = np.percentile(tree_preds, 5, axis=0)
     ci_high = np.percentile(tree_preds, 95, axis=0)
 

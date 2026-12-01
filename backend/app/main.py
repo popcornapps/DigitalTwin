@@ -1,10 +1,9 @@
 import asyncio
 import logging
-import warnings
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 
 # Without this, only WARNING+ ever reaches the console (uvicorn's own default
 # logging config never touches the root logger) - the AI Copilot's per-query
@@ -12,18 +11,9 @@ from fastapi import Depends, FastAPI
 # never show up without this.
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
 
-# RandomForest.predict() (app.state's live model, app.live.kpi_prediction_
-# agent's own cached one) calls into sklearn.utils.parallel on every tree, on
-# every scheduler tick, for every running batch - some versions/environments
-# of that module emit a harmless UserWarning about its own internal joblib
-# config-propagation bookkeeping. It's benign (prediction output is
-# unaffected either way) but each occurrence prints as 2 console lines,
-# continuously, which was flooding Log Analytics ingestion. Scoped to that
-# exact module so it can't mask an unrelated UserWarning from elsewhere.
-warnings.filterwarnings('ignore', category=UserWarning, module=r'sklearn\.utils\.parallel')
+from app.logging_filters import SuppressHighFrequencyAccessLogs, suppress_sklearn_parallel_warning
 
-from app.logging_filters import SuppressHighFrequencyAccessLogs
-
+suppress_sklearn_parallel_warning()
 logging.getLogger('uvicorn.access').addFilter(SuppressHighFrequencyAccessLogs())
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -102,7 +92,14 @@ if STATIC_DIR.is_dir():
     # Catch-all for client-side routes (e.g. a hard refresh on /batch-explorer)
     # - React Router handles the path once index.html loads, so every
     # non-API, non-asset GET just gets served the same shell. Registered
-    # last so it never shadows the /api/* routers or /assets above.
+    # last so it never shadows the /api/* routers or /assets above - but a
+    # path that STARTS WITH 'api/' and still reaches here is a genuinely
+    # unmatched API route (typo'd, deprecated, removed), not a client-side
+    # page - serving the SPA shell for that would silently return 200 HTML
+    # instead of a real 404, which can fool a client that only checks
+    # response.ok, or an uptime monitor hitting a stale endpoint.
     @app.get('/{full_path:path}')
     def spa_shell(full_path: str):
+        if full_path == 'api' or full_path.startswith('api/'):
+            raise HTTPException(status_code=404, detail=f"'/{full_path}' is not a known API route")
         return FileResponse(STATIC_DIR / 'index.html')

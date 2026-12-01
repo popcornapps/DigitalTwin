@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { setUnauthorizedHandler } from '../lib/api';
 
 export interface AuthUser {
   name: string | null;
@@ -34,6 +35,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(null);
         setStatus('unauthed');
       });
+  }, []);
+
+  // A 401 on ANY api.ts call (session expired/revoked mid-use, not just the
+  // initial /api/auth/me check above) flips straight to the login screen
+  // instead of leaving every page stuck showing a generic error banner.
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null);
+      setStatus('unauthed');
+    });
+    return () => setUnauthorizedHandler(null);
   }, []);
 
   const logout = () => {

@@ -131,13 +131,24 @@ class AlertRegistry:
             conn.commit()
 
     @staticmethod
-    def _update(alert: DeviationAlert) -> None:
-        set_clause = ', '.join(f'{col} = %s' for col in ALERT_COLUMNS if col != 'alert_id')
-        values = [getattr(alert, col) if col != 'reasoning_fingerprint' or getattr(alert, col) is None
-                  else psycopg2.extras.Json(list(getattr(alert, col)))
-                  for col in ALERT_COLUMNS if col != 'alert_id']
+    def _update_columns(alert_id: str, **fields) -> None:
+        """Partial UPDATE - touches only the given columns. Every caller
+        passes exactly the columns IT owns (the scheduler tick's
+        deterministic-fact/reasoning refresh vs. a human's acknowledge/
+        reject decision never share a column), so two writers racing on the
+        same alert_id can no longer silently clobber each other's change
+        with a stale full-row snapshot - the old _update(alert) here
+        overwrote every column from whatever was read at the start of the
+        caller, which is exactly what let a tick's delayed write (it awaits
+        an LLM call first) revert an acknowledge/reject that happened in
+        between the read and the write."""
+        set_clause = ', '.join(f'{col} = %s' for col in fields)
+        values = [
+            psycopg2.extras.Json(list(v)) if col == 'reasoning_fingerprint' and v is not None else v
+            for col, v in fields.items()
+        ]
         with get_connection() as conn, conn.cursor() as cur:
-            cur.execute(f'UPDATE alerts SET {set_clause} WHERE alert_id = %s', values + [alert.alert_id])
+            cur.execute(f'UPDATE alerts SET {set_clause} WHERE alert_id = %s', values + [alert_id])
             conn.commit()
 
     @staticmethod
@@ -176,7 +187,12 @@ class AlertRegistry:
                 existing.status = 'Resolved'
                 existing.resolved_at_elapsed_minutes = batch.elapsed_minutes
                 existing.resolved_at = datetime.now(timezone.utc)
-                self._update(existing)
+                self._update_columns(
+                    existing.alert_id,
+                    status=existing.status,
+                    resolved_at_elapsed_minutes=existing.resolved_at_elapsed_minutes,
+                    resolved_at=existing.resolved_at,
+                )
             return
 
         severity = (assessment.llm_context or {}).get('severity') or (
@@ -202,6 +218,24 @@ class AlertRegistry:
             existing.recommendation_confidence_level = assessment.recommendation_confidence_level
             existing.recommendation_confidence_explanation = assessment.recommendation_confidence_explanation
 
+            # Only the deterministic facts this tick actually owns - never
+            # human_decision/human_decision_at, so a concurrent acknowledge/
+            # reject can't be clobbered by this write (see _update_columns).
+            deterministic_fields = dict(
+                trigger_type=existing.trigger_type,
+                severity=existing.severity,
+                observation=existing.observation,
+                predicted_observation=existing.predicted_observation,
+                time_to_breach_minutes=existing.time_to_breach_minutes,
+                confidence=existing.confidence,
+                root_cause_confidence_pct=existing.root_cause_confidence_pct,
+                root_cause_confidence_level=existing.root_cause_confidence_level,
+                root_cause_confidence_explanation=existing.root_cause_confidence_explanation,
+                recommendation_confidence_pct=existing.recommendation_confidence_pct,
+                recommendation_confidence_level=existing.recommendation_confidence_level,
+                recommendation_confidence_explanation=existing.recommendation_confidence_explanation,
+            )
+
             if existing.reasoning_fingerprint == fingerprint:
                 # No material change - keep the persisted narrative stable,
                 # just mirror it back so the live view matches.
@@ -212,12 +246,23 @@ class AlertRegistry:
                 assessment.recommended_action = existing.recommended_action
                 assessment.operational_impact = existing.operational_impact
                 assessment.reasoning_source = existing.reasoning_source
-                self._update(existing)
+                self._update_columns(existing.alert_id, **deterministic_fields)
                 return
 
             reasoning = await asyncio.to_thread(llm_agent.generate_alert_reasoning, assessment.llm_context or {})
             self._apply_reasoning(existing, assessment, reasoning, fingerprint)
-            self._update(existing)
+            self._update_columns(
+                existing.alert_id,
+                **deterministic_fields,
+                alert_summary=existing.alert_summary,
+                trigger_explanation=existing.trigger_explanation,
+                urgency=existing.urgency,
+                likely_root_cause=existing.likely_root_cause,
+                recommended_action=existing.recommended_action,
+                operational_impact=existing.operational_impact,
+                reasoning_source=existing.reasoning_source,
+                reasoning_fingerprint=existing.reasoning_fingerprint,
+            )
             return
 
         reasoning = await asyncio.to_thread(llm_agent.generate_alert_reasoning, assessment.llm_context or {})
@@ -264,7 +309,12 @@ class AlertRegistry:
                 existing.status = 'Resolved'
                 existing.resolved_at_elapsed_minutes = batch.elapsed_minutes
                 existing.resolved_at = datetime.now(timezone.utc)
-                self._update(existing)
+                self._update_columns(
+                    existing.alert_id,
+                    status=existing.status,
+                    resolved_at_elapsed_minutes=existing.resolved_at_elapsed_minutes,
+                    resolved_at=existing.resolved_at,
+                )
             return
 
         severity = kpi_calc['status'].title()  # 'warning'/'critical' -> 'Warning'/'Critical'
@@ -285,7 +335,19 @@ class AlertRegistry:
             existing.urgency = kpi_calc['urgency']
             existing.operational_impact = kpi_calc['operational_impact']
             existing.reasoning_source = kpi_calc['reasoning_source']
-            self._update(existing)
+            self._update_columns(
+                existing.alert_id,
+                severity=existing.severity,
+                observation=existing.observation,
+                confidence=existing.confidence,
+                likely_root_cause=existing.likely_root_cause,
+                recommended_action=existing.recommended_action,
+                alert_summary=existing.alert_summary,
+                trigger_explanation=existing.trigger_explanation,
+                urgency=existing.urgency,
+                operational_impact=existing.operational_impact,
+                reasoning_source=existing.reasoning_source,
+            )
             return
 
         alert = DeviationAlert(
@@ -340,7 +402,7 @@ class AlertRegistry:
             return None
         alert.human_decision = decision
         alert.human_decision_at = datetime.now(timezone.utc)
-        self._update(alert)
+        self._update_columns(alert_id, human_decision=alert.human_decision, human_decision_at=alert.human_decision_at)
         return alert
 
     def acknowledge(self, alert_id: str) -> DeviationAlert | None:

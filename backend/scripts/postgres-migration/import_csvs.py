@@ -100,10 +100,27 @@ TRUNCATE_ORDER = [
     'synthetic_kpi_training_dataset', 'golden_envelope', 'parameters',
 ]
 
+# Not touched by this script, but each has an ON DELETE CASCADE foreign key
+# into one of the tables above - TRUNCATE ... CASCADE empties these too as a
+# side effect, and this script never reloads them. Listed here purely so the
+# confirmation prompt below can warn about it before it happens, since the
+# second one is the training data behind the model actually running in
+# production today.
+CASCADE_SIDE_EFFECT_TABLES = ['batch_support_timeseries', 'training_dataset_12param']
+
 
 def main() -> None:
     if not DATABASE_URL:
         sys.exit('DATABASE_URL not set - add it to backend/.env first.')
+
+    print('This will TRUNCATE and reload:')
+    for table in TRUNCATE_ORDER:
+        print(f'  - {table}')
+    print('It will ALSO silently empty these (foreign-key CASCADE) WITHOUT reloading them:')
+    for table in CASCADE_SIDE_EFFECT_TABLES:
+        print(f'  - {table}')
+    if input('Type "yes" to proceed: ').strip().lower() != 'yes':
+        sys.exit('Aborted - nothing was changed.')
 
     conn = psycopg2.connect(DATABASE_URL)
     try:

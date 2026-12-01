@@ -261,6 +261,64 @@ def _is_first_completion_today(app_state: AppState, plant: str) -> bool:
     return not bool((tags == DAILY_PERMANENT_GENERATION_VERSION).any())
 
 
+def _insert_batch_and_kpis(batches_row: dict, kpis_row: dict) -> None:
+    """The blocking Postgres write persist_completed_batch below offloads via
+    asyncio.to_thread - kept as a plain sync function since psycopg2 itself
+    is synchronous; only the call site needs to be thread-offloaded, not this
+    function's internals."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO batches (
+                    batch_id, plant, is_golden_batch, batch_start_datetime, batch_duration_minutes,
+                    deviation_scenario, deviation_severity, theoretical_output_kg, actual_output_kg,
+                    energy_kwh, assay_pct
+                ) VALUES (
+                    %(batch_id)s, %(plant)s, %(is_golden_batch)s, %(batch_start_datetime)s, %(batch_duration_minutes)s,
+                    %(deviation_scenario)s, %(deviation_severity)s, %(theoretical_output_kg)s, %(actual_output_kg)s,
+                    %(energy_kwh)s, %(assay_pct)s
+                )
+                """,
+                batches_row,
+            )
+            cur.execute(
+                """
+                INSERT INTO batch_kpis (
+                    batch_id, cycle_time_hrs, process_stability_pct,
+                    process_stability_in_control_pct_temperature, process_stability_in_control_pct_process_pressure,
+                    process_stability_in_control_pct_flow_rate, golden_batch_similarity_pct,
+                    golden_batch_similarity_pct_temperature, golden_batch_similarity_pct_process_pressure,
+                    golden_batch_similarity_pct_flow_rate, fault_onset_elapsed_minutes,
+                    theoretical_output_kg, actual_output_kg, assay_pct, yield_pct, quality_score_pct,
+                    oee_availability_pct, oee_performance_pct, oee_quality_pct, oee_pct,
+                    total_energy_kwh, sec_kwh_per_kg, generation_method_version,
+                    predicted_yield_pct, predicted_quality_score_pct, predicted_sec_kwh_per_kg,
+                    predicted_oee_pct, predicted_total_energy_kwh
+                ) VALUES (
+                    %(batch_id)s, %(cycle_time_hrs)s, %(process_stability_pct)s,
+                    %(process_stability_in_control_pct_temperature)s, %(process_stability_in_control_pct_process_pressure)s,
+                    %(process_stability_in_control_pct_flow_rate)s, %(golden_batch_similarity_pct)s,
+                    %(golden_batch_similarity_pct_temperature)s, %(golden_batch_similarity_pct_process_pressure)s,
+                    %(golden_batch_similarity_pct_flow_rate)s, %(fault_onset_elapsed_minutes)s,
+                    %(theoretical_output_kg)s, %(actual_output_kg)s, %(assay_pct)s, %(yield_pct)s, %(quality_score_pct)s,
+                    %(oee_availability_pct)s, %(oee_performance_pct)s, %(oee_quality_pct)s, %(oee_pct)s,
+                    %(total_energy_kwh)s, %(sec_kwh_per_kg)s, %(generation_method_version)s,
+                    %(predicted_yield_pct)s, %(predicted_quality_score_pct)s, %(predicted_sec_kwh_per_kg)s,
+                    %(predicted_oee_pct)s, %(predicted_total_energy_kwh)s
+                )
+                """,
+                kpis_row,
+            )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()  # `with conn:` only commits/rolls back, doesn't close - see app/db.py
+
+
 async def persist_completed_batch(batch: RunningBatch, app_state: AppState) -> bool:
     """Returns True if this batch was tagged as the day's one PERMANENT
     batch (see _is_first_completion_today), False if it was tagged as a
@@ -436,57 +494,13 @@ async def persist_completed_batch(batch: RunningBatch, app_state: AppState) -> b
         ),
     }
 
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                INSERT INTO batches (
-                    batch_id, plant, is_golden_batch, batch_start_datetime, batch_duration_minutes,
-                    deviation_scenario, deviation_severity, theoretical_output_kg, actual_output_kg,
-                    energy_kwh, assay_pct
-                ) VALUES (
-                    %(batch_id)s, %(plant)s, %(is_golden_batch)s, %(batch_start_datetime)s, %(batch_duration_minutes)s,
-                    %(deviation_scenario)s, %(deviation_severity)s, %(theoretical_output_kg)s, %(actual_output_kg)s,
-                    %(energy_kwh)s, %(assay_pct)s
-                )
-                """,
-                batches_row,
-            )
-            cur.execute(
-                """
-                INSERT INTO batch_kpis (
-                    batch_id, cycle_time_hrs, process_stability_pct,
-                    process_stability_in_control_pct_temperature, process_stability_in_control_pct_process_pressure,
-                    process_stability_in_control_pct_flow_rate, golden_batch_similarity_pct,
-                    golden_batch_similarity_pct_temperature, golden_batch_similarity_pct_process_pressure,
-                    golden_batch_similarity_pct_flow_rate, fault_onset_elapsed_minutes,
-                    theoretical_output_kg, actual_output_kg, assay_pct, yield_pct, quality_score_pct,
-                    oee_availability_pct, oee_performance_pct, oee_quality_pct, oee_pct,
-                    total_energy_kwh, sec_kwh_per_kg, generation_method_version,
-                    predicted_yield_pct, predicted_quality_score_pct, predicted_sec_kwh_per_kg,
-                    predicted_oee_pct, predicted_total_energy_kwh
-                ) VALUES (
-                    %(batch_id)s, %(cycle_time_hrs)s, %(process_stability_pct)s,
-                    %(process_stability_in_control_pct_temperature)s, %(process_stability_in_control_pct_process_pressure)s,
-                    %(process_stability_in_control_pct_flow_rate)s, %(golden_batch_similarity_pct)s,
-                    %(golden_batch_similarity_pct_temperature)s, %(golden_batch_similarity_pct_process_pressure)s,
-                    %(golden_batch_similarity_pct_flow_rate)s, %(fault_onset_elapsed_minutes)s,
-                    %(theoretical_output_kg)s, %(actual_output_kg)s, %(assay_pct)s, %(yield_pct)s, %(quality_score_pct)s,
-                    %(oee_availability_pct)s, %(oee_performance_pct)s, %(oee_quality_pct)s, %(oee_pct)s,
-                    %(total_energy_kwh)s, %(sec_kwh_per_kg)s, %(generation_method_version)s,
-                    %(predicted_yield_pct)s, %(predicted_quality_score_pct)s, %(predicted_sec_kwh_per_kg)s,
-                    %(predicted_oee_pct)s, %(predicted_total_energy_kwh)s
-                )
-                """,
-                kpis_row,
-            )
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()  # `with conn:` only commits/rolls back, doesn't close - see app/db.py
+    # The actual Postgres I/O is synchronous (psycopg2) - run it off the
+    # event loop (asyncio.to_thread), same reasoning as the predict_kpis
+    # offload above, so one batch finishing doesn't freeze every other
+    # concurrent request for the duration of the round-trip. Everything
+    # else in this function is pure in-memory computation, so only this
+    # part needs offloading.
+    await asyncio.to_thread(_insert_batch_and_kpis, batches_row, kpis_row)
 
     _append_to_app_state(app_state, batches_row, kpis_row)
     batch.persisted_at = datetime.now(batch.started_at.tzinfo)

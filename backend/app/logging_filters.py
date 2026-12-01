@@ -1,4 +1,21 @@
 import logging
+import warnings
+
+
+def suppress_sklearn_parallel_warning():
+    """Silences scikit-learn's own internal `sklearn.utils.parallel`
+    UserWarning (RandomForest.predict() on app.state's live model and app.
+    live.kpi_prediction_agent's own, every tick, for every running batch) -
+    see app.config.load_model for why this fires and why it's suppressed
+    here rather than fixed at the source. Without this, it was flooding Log
+    Analytics ingestion - the same concern SuppressHighFrequencyAccessLogs
+    below exists for, just via warnings instead of a logging.Filter.
+
+    `$`-anchored so a future scikit-learn module merely *starting* with this
+    name (e.g. a hypothetical sklearn.utils.parallel_something) can't also
+    get silently swallowed by this filter.
+    """
+    warnings.filterwarnings('ignore', category=UserWarning, module=r'sklearn\.utils\.parallel$')
 
 
 class SuppressHighFrequencyAccessLogs(logging.Filter):

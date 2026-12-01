@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -96,5 +97,10 @@ class RunningBatchTelemetryResponse(BaseModel):
 
 class CreateRunningBatchRequest(BaseModel):
     plant: str
-    scenario_profile: str = 'Normal'
+    # Must match app.live.simulator.SEVERITY_MULTIPLIER's keys exactly - an
+    # unrecognized value used to reach that dict with no .get() fallback,
+    # raising an uncaught KeyError (500) instead of a clean validation error.
+    # Pydantic rejects anything outside this set with a 422 before it ever
+    # reaches the simulator.
+    scenario_profile: Literal['Normal', 'Warning', 'Critical'] = 'Normal'
     drifting_parameter: str | None = None

@@ -242,16 +242,26 @@ export default function ProcessMonitoring() {
     };
   }, []);
 
-  // Poll live telemetry for the selected running batch.
+  // Poll live telemetry for the selected running batch. `accumulatedPoints`
+  // lives in this closure (not state) and resets to [] whenever this effect
+  // re-runs (i.e. the selected batch changes) - each poll after the first
+  // asks the backend for only the points newer than the last one already
+  // have (since_elapsed_minutes), instead of re-fetching/re-receiving the
+  // batch's entire history every 3 seconds for as long as it runs.
   useEffect(() => {
     if (!selectedRunningBatchId) return;
     let cancelled = false;
+    let accumulatedPoints: RunningBatchTelemetryResponse['points'] = [];
 
     const poll = () => {
-      fetchRunningBatchTelemetry(selectedRunningBatchId)
+      const sinceElapsedMinutes = accumulatedPoints.length > 0
+        ? accumulatedPoints[accumulatedPoints.length - 1].elapsed_minutes
+        : undefined;
+      fetchRunningBatchTelemetry(selectedRunningBatchId, sinceElapsedMinutes)
         .then((data) => {
           if (cancelled) return;
-          setRunningTelemetry(data);
+          accumulatedPoints = [...accumulatedPoints, ...data.points];
+          setRunningTelemetry({ ...data, points: accumulatedPoints });
           setRunningBatches((prev) => prev.map((b) => (b.running_batch_id === data.batch.running_batch_id ? data.batch : b)));
         })
         .catch(() => {

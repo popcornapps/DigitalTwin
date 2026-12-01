@@ -217,6 +217,42 @@ def get_plant_kpi_rollup(state: AppState, plant: str) -> PlantKpiRollup | None:
     )
 
 
+def _compute_buckets(
+    start_ts: pd.Series, group_by: str,
+) -> tuple[pd.Series, pd.Series, pd.Series, pd.Series]:
+    """Single source of truth for 'which day/shift/month does this
+    plant-local batch-start timestamp belong to' - used both for every
+    historical batch (get_plant_period_kpis, called with the full column)
+    and, via a 1-element Series, for resolving the real CURRENT bucket
+    (_current_bucket) - one rule, computed one way, so the two can never
+    silently drift against each other the way two independently-maintained
+    implementations (one vectorized, one scalar) used to.
+
+    Returns (calendar_day, shift_date, bucket_start, period_label), all
+    aligned to start_ts's index - the first two are also needed standalone
+    for date-range filtering before any group_by-specific bucket is chosen.
+    """
+    calendar_day = start_ts.dt.normalize()
+    hour = start_ts.dt.hour
+    is_day_shift = (hour >= config.DAY_SHIFT_START_HOUR) & (hour < config.NIGHT_SHIFT_START_HOUR)
+    # Night Shift crosses midnight: the 00:00-05:59 continuation belongs to
+    # the *previous* day's shift, not its own calendar day.
+    shift_date = calendar_day - pd.to_timedelta((hour < config.DAY_SHIFT_START_HOUR).astype(int), unit='D')
+
+    if group_by == 'day':
+        bucket_start, period_label = calendar_day, calendar_day.dt.strftime('%Y-%m-%d')
+    elif group_by == 'month':
+        bucket_start = start_ts.dt.to_period('M').dt.to_timestamp()
+        period_label = start_ts.dt.strftime('%Y-%m')
+    else:  # 'shift'
+        shift_hour = is_day_shift.map({True: config.DAY_SHIFT_START_HOUR, False: config.NIGHT_SHIFT_START_HOUR})
+        bucket_start = shift_date + pd.to_timedelta(shift_hour, unit='h')
+        shift_label = is_day_shift.map({True: config.DAY_SHIFT_LABEL, False: config.NIGHT_SHIFT_LABEL})
+        period_label = shift_date.dt.strftime('%Y-%m-%d') + ' ' + shift_label
+
+    return calendar_day, shift_date, bucket_start, period_label
+
+
 def get_plant_period_kpis(
     state: AppState,
     plant: str,
@@ -255,12 +291,7 @@ def get_plant_period_kpis(
     # matches the plant's actual wall clock, not raw UTC hours.
     start_ts = start_ts + pd.Timedelta(minutes=config.PLANT_TIMEZONE_UTC_OFFSET_MINUTES)
 
-    calendar_day = start_ts.dt.normalize()
-    hour = start_ts.dt.hour
-    is_day_shift = (hour >= config.DAY_SHIFT_START_HOUR) & (hour < config.NIGHT_SHIFT_START_HOUR)
-    # Night Shift crosses midnight: the 00:00-05:59 continuation belongs to
-    # the *previous* day's shift, not its own calendar day.
-    shift_date = calendar_day - pd.to_timedelta((hour < config.DAY_SHIFT_START_HOUR).astype(int), unit='D')
+    calendar_day, shift_date, bucket_start, period_label = _compute_buckets(start_ts, group_by)
 
     # Filter by the same date key each mode buckets on, so shift mode doesn't
     # leak an early-morning batch (calendar_day=Aug 4, but bucketed into
@@ -274,18 +305,7 @@ def get_plant_period_kpis(
 
     energy_kwh, actual_output_kg = plant_df['energy_kwh'][mask], plant_df['actual_output_kg'][mask]
     oee_pct_vals, quality_score_pct_vals = oee_pct_by_batch[mask], quality_score_pct_by_batch[mask]
-    calendar_day, hour, is_day_shift, shift_date = calendar_day[mask], hour[mask], is_day_shift[mask], shift_date[mask]
-
-    if group_by == 'day':
-        bucket_start, period_label = calendar_day, calendar_day.dt.strftime('%Y-%m-%d')
-    elif group_by == 'month':
-        bucket_start = start_ts[mask].dt.to_period('M').dt.to_timestamp()
-        period_label = start_ts[mask].dt.strftime('%Y-%m')
-    else:  # 'shift'
-        shift_hour = is_day_shift.map({True: config.DAY_SHIFT_START_HOUR, False: config.NIGHT_SHIFT_START_HOUR})
-        bucket_start = shift_date + pd.to_timedelta(shift_hour, unit='h')
-        shift_label = is_day_shift.map({True: config.DAY_SHIFT_LABEL, False: config.NIGHT_SHIFT_LABEL})
-        period_label = shift_date.dt.strftime('%Y-%m-%d') + ' ' + shift_label
+    bucket_start, period_label = bucket_start[mask], period_label[mask]
 
     grouped = pd.DataFrame({
         'period_label': period_label,
@@ -322,24 +342,14 @@ def get_plant_period_kpis(
 
 
 def _current_bucket(group_by: str, now: pd.Timestamp) -> tuple[pd.Timestamp, str]:
-    """Same bucketing rules as get_plant_period_kpis above, applied to a
-    single timestamp ('now') instead of a full column - lets
-    get_plant_current_period_kpi resolve the real current shift/day/month
-    independent of whatever periods actually exist in the data."""
-    calendar_day = now.normalize()
-    hour = now.hour
-    is_day_shift = config.DAY_SHIFT_START_HOUR <= hour < config.NIGHT_SHIFT_START_HOUR
-    shift_date = calendar_day - pd.Timedelta(days=1 if hour < config.DAY_SHIFT_START_HOUR else 0)
-
-    if group_by == 'day':
-        return calendar_day, calendar_day.strftime('%Y-%m-%d')
-    if group_by == 'month':
-        return now.to_period('M').to_timestamp(), now.strftime('%Y-%m')
-    # 'shift'
-    shift_hour = config.DAY_SHIFT_START_HOUR if is_day_shift else config.NIGHT_SHIFT_START_HOUR
-    bucket_start = shift_date + pd.Timedelta(hours=shift_hour)
-    shift_label = config.DAY_SHIFT_LABEL if is_day_shift else config.NIGHT_SHIFT_LABEL
-    return bucket_start, f"{shift_date.strftime('%Y-%m-%d')} {shift_label}"
+    """Resolves the real current shift/day/month for get_plant_current_
+    period_kpi, independent of whatever periods actually exist in the data -
+    delegates to _compute_buckets (the same rule get_plant_period_kpis uses
+    for every historical batch) by wrapping 'now' as a 1-element Series, so
+    there is exactly one implementation of this rule, not two that could
+    silently drift against each other."""
+    _, _, bucket_start, period_label = _compute_buckets(pd.Series([now]), group_by)
+    return bucket_start.iloc[0], period_label.iloc[0]
 
 
 def get_plant_current_period_kpi(state: AppState, plant: str, group_by: str) -> PlantPeriodKpi | None:

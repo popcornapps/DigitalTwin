@@ -55,11 +55,18 @@ def get_batch(running_batch_id: str):
 
 
 @router.get('/{running_batch_id}/telemetry', response_model=RunningBatchTelemetryResponse)
-def get_telemetry(running_batch_id: str):
+def get_telemetry(running_batch_id: str, since_elapsed_minutes: int | None = None):
     batch = service.get_running_batch(running_batch_id)
     if batch is None:
         raise HTTPException(status_code=404, detail=f"'{running_batch_id}' is not a known running batch")
     history = service.get_telemetry_history(running_batch_id)
+    # Optional incremental fetch: the frontend polls this every few seconds
+    # for as long as a batch runs, and used to re-receive the full history
+    # every single time - this lets a caller ask for only what's new since
+    # its last poll instead. Omitted (None) keeps the old "give me
+    # everything" behavior, e.g. for a first load.
+    if since_elapsed_minutes is not None:
+        history = [r for r in history if r.elapsed_minutes > since_elapsed_minutes]
     points = [
         TelemetryReadingOut(
             elapsed_minutes=r.elapsed_minutes,

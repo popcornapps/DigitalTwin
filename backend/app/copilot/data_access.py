@@ -197,7 +197,11 @@ def get_recent_telemetry(running_batch_id: str, minutes: int = RECENT_TELEMETRY_
     not the caller's, so trimming/summarizing more aggressively later is a
     one-file change."""
     history = live_service.get_telemetry_history(running_batch_id)
-    recent = history[-minutes:] if history else []
+    # minutes <= 0 must mean "no window" - history[-0:] is Python slicing's
+    # own special case where -0 == 0, which returns the FULL list, not an
+    # empty one, so 0 has to be handled explicitly rather than falling
+    # through to the slice.
+    recent = history[-minutes:] if history and minutes > 0 else []
     return [
         {
             'elapsed_minutes': r.elapsed_minutes,

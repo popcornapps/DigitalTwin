@@ -11,9 +11,13 @@ def predict(state: AppState, feature_row: dict) -> dict[str, dict[str, float]]:
     validated in the deviation-detection and alerting-logic analyses, just
     computed live per request instead of precomputed for the whole test set.
     """
-    x = np.array([[feature_row[col] for col in state.feature_columns]])
-    point_pred = state.model.predict(x)[0]
-    tree_preds = np.stack([tree.predict(x) for tree in state.model.estimators_])[:, 0, :]
+    # dtype=float32 matches what RandomForestRegressor.predict()'s own
+    # internal validation would cast to - required here since check_input=
+    # False below skips that per-tree (sklearn's own ensemble code does the
+    # same: validate once, not once per tree).
+    x = np.array([[feature_row[col] for col in state.feature_columns]], dtype=np.float32)
+    tree_preds = np.stack([tree.predict(x, check_input=False) for tree in state.model.estimators_])[:, 0, :]
+    point_pred = tree_preds.mean(axis=0)
     ci_low = np.percentile(tree_preds, 5, axis=0)
     ci_high = np.percentile(tree_preds, 95, axis=0)
 

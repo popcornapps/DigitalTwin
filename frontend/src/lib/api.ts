@@ -7,6 +7,17 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 export class ApiError extends Error {}
 
+// Set by AuthContext on mount. A 401 partway through a session (the cookie
+// expired or was revoked) used to just surface as a generic "Request failed
+// (401)" error banner on whatever page happened to be polling at the time -
+// looking like a backend outage instead of what it actually is. This lets
+// every fetch helper below notify AuthContext the moment any response is a
+// 401, so the app switches to the login screen instead.
+let onUnauthorized: (() => void) | null = null;
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  onUnauthorized = handler;
+}
+
 // Every route under API_BASE_URL is gated by a session cookie on the
 // backend (app/main.py, app/auth.py) - 'include' sends it along.
 async function fetchJson<T>(path: string): Promise<T> {
@@ -18,6 +29,7 @@ async function fetchJson<T>(path: string): Promise<T> {
   }
 
   if (!response.ok) {
+    if (response.status === 401) onUnauthorized?.();
     const body = await response.json().catch(() => null);
     throw new ApiError(body?.detail || `Request failed (${response.status})`);
   }
@@ -39,6 +51,7 @@ async function postJson<T>(path: string, body?: unknown): Promise<T> {
   }
 
   if (!response.ok) {
+    if (response.status === 401) onUnauthorized?.();
     const body2 = await response.json().catch(() => null);
     throw new ApiError(body2?.detail || `Request failed (${response.status})`);
   }
@@ -377,8 +390,14 @@ export const rejectAlert = (alertId: string): Promise<DeviationAlert> =>
 
 export const fetchRunningBatches = (): Promise<RunningBatchSummary[]> => fetchJson('/live-batches');
 
-export const fetchRunningBatchTelemetry = (runningBatchId: string): Promise<RunningBatchTelemetryResponse> =>
-  fetchJson(`/live-batches/${encodeURIComponent(runningBatchId)}/telemetry`);
+export const fetchRunningBatchTelemetry = (
+  runningBatchId: string,
+  sinceElapsedMinutes?: number,
+): Promise<RunningBatchTelemetryResponse> =>
+  fetchJson(
+    `/live-batches/${encodeURIComponent(runningBatchId)}/telemetry` +
+      (sinceElapsedMinutes !== undefined ? `?since_elapsed_minutes=${sinceElapsedMinutes}` : ''),
+  );
 
 export const createRunningBatch = (
   plant: string,
@@ -546,6 +565,7 @@ export async function streamCopilotMessage(
   }
 
   if (!response.ok) {
+    if (response.status === 401) onUnauthorized?.();
     const body = await response.json().catch(() => null);
     throw new ApiError(body?.detail || `Request failed (${response.status})`);
   }

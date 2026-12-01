@@ -12,25 +12,13 @@ context dict handed to it, keeping it as decoupled as alert_registry.py
 already is.
 """
 import logging
-import os
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import AzureChatOpenAI
 
 from app.live import ai_mode
+from app.live.azure_llm_client import StructuredAzureClientFactory
 
 logger = logging.getLogger(__name__)
-
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
-
-_AZURE_ENDPOINT = os.environ.get('AZURE_OPENAI_ENDPOINT')
-_AZURE_API_KEY = os.environ.get('AZURE_OPENAI_API_KEY')
-_AZURE_DEPLOYMENT = os.environ.get('AZURE_OPENAI_DEPLOYMENT')
-_AZURE_API_VERSION = os.environ.get('AZURE_OPENAI_API_VERSION', '2024-08-01-preview')
 
 URGENCY_LEVELS = [
     'Immediate Action Required',
@@ -44,44 +32,14 @@ _OUTPUT_FIELDS = (
     'likely_root_cause', 'recommended_action', 'operational_impact',
 )
 
-_client = None
-_client_init_attempted = False
+_client_factory = StructuredAzureClientFactory('Deviation Agent')
 
 
 def _get_client():
-    """Lazy singleton - constructed on first real use, not at import time, so
-    a missing/broken Azure config doesn't crash the whole backend at startup.
-    Returns a LangChain chat model already bound to this module's strict JSON
-    schema via with_structured_output - .invoke() on it returns a plain
-    parsed dict (the schema isn't a Pydantic class), same shape json.loads
-    used to produce before this module used LangChain."""
-    global _client, _client_init_attempted
-    if _client_init_attempted:
-        return _client
-    _client_init_attempted = True
-    if not (_AZURE_ENDPOINT and _AZURE_API_KEY and _AZURE_DEPLOYMENT):
-        logger.warning(
-            'Azure OpenAI not configured (AZURE_OPENAI_ENDPOINT/API_KEY/DEPLOYMENT) - '
-            'the Deviation Agent will use its deterministic fallback reasoning.'
-        )
-        return None
-    try:
-        llm = AzureChatOpenAI(
-            azure_endpoint=_AZURE_ENDPOINT,
-            api_key=_AZURE_API_KEY,
-            api_version=_AZURE_API_VERSION,
-            azure_deployment=_AZURE_DEPLOYMENT,
-        )
-        # with_structured_output requires a top-level 'title' on a raw JSON
-        # schema (used as the underlying function name) - _RESPONSE_SCHEMA
-        # only carries that name nested under json_schema.name today, so it's
-        # added here rather than duplicating/restructuring the schema itself.
-        schema = {**_RESPONSE_SCHEMA['json_schema']['schema'], 'title': _RESPONSE_SCHEMA['json_schema']['name']}
-        _client = llm.with_structured_output(schema, method='json_schema', strict=True)
-    except Exception:
-        logger.exception('Failed to construct Azure OpenAI client - falling back to deterministic reasoning.')
-        _client = None
-    return _client
+    """Thin wrapper - see StructuredAzureClientFactory.get_client for the
+    actual lazy-singleton/thread-safety behavior, shared with
+    app.live.kpi_llm_agent so there's exactly one implementation of it."""
+    return _client_factory.get_client(_RESPONSE_SCHEMA)
 
 
 _RESPONSE_SCHEMA = {
