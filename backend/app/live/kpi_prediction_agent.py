@@ -516,6 +516,8 @@ def _load():
     if _model_cache is None:
         _manifest_cache = json.loads(MANIFEST_PATH.read_text())
         _model_cache = joblib.load(MODEL_PATH)
+        # See app/state.py's identical fix for why this is forced to 1.
+        _model_cache.n_jobs = 1
     # golden_reference.golden_final_kpis() has its own cache, and PAR-GOLDEN's
     # batch_kpis row is a fixed reference - fetched via the shared module
     # every call is cheap (cache hit after the first), and keeps this

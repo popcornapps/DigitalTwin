@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import warnings
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -10,6 +11,16 @@ from fastapi import Depends, FastAPI
 # timing logs (app.copilot.llm_agent) are INFO level, so they'd silently
 # never show up without this.
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
+
+# RandomForest.predict() (app.state's live model, app.live.kpi_prediction_
+# agent's own cached one) calls into sklearn.utils.parallel on every tree, on
+# every scheduler tick, for every running batch - some versions/environments
+# of that module emit a harmless UserWarning about its own internal joblib
+# config-propagation bookkeeping. It's benign (prediction output is
+# unaffected either way) but each occurrence prints as 2 console lines,
+# continuously, which was flooding Log Analytics ingestion. Scoped to that
+# exact module so it can't mask an unrelated UserWarning from elsewhere.
+warnings.filterwarnings('ignore', category=UserWarning, module=r'sklearn\.utils\.parallel')
 
 from app.logging_filters import SuppressHighFrequencyAccessLogs
 

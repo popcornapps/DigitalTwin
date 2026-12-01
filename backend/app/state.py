@@ -26,6 +26,14 @@ class AppState:
         self.feature_columns = self.manifest['feature_columns']
         self.target_columns = self.manifest['target_columns']
         self.model = joblib.load(config.MODEL_PATH)
+        # Trained with n_jobs=-1, but the container runs on far fewer cores
+        # than that was tuned for - predict() then falls back to joblib's
+        # sequential dispatch path, which skips the config-propagation setup
+        # and logs a UserWarning on every single tree, every tick, for every
+        # running batch (flooding Log Analytics for zero parallelism benefit).
+        # Forcing n_jobs=1 here matches actual container capacity and
+        # silences the warning at its source instead of just suppressing it.
+        self.model.n_jobs = 1
 
         # Table 2 of the incremental Postgres cutover (see
         # scripts/postgres-migration/) - was pd.read_csv(config.BATCHES_CSV).
