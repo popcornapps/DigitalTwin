@@ -7,7 +7,7 @@
 
 BEGIN;
 
-CREATE TABLE synthetic_kpi_golden_final (
+CREATE TABLE IF NOT EXISTS synthetic_kpi_golden_final (
     yield_pct_final          double precision NOT NULL,
     quality_score_pct_final  double precision NOT NULL,
     sec_kwh_per_kg_final     double precision NOT NULL,

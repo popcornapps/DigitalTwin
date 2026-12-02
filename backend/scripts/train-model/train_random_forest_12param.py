@@ -23,7 +23,9 @@ scripts/build-training-dataset/buildFeatures.ts + rollingStats.ts (same
 the live Python port of the same formulas) - identical math to today's
 4-param model, just looped over 12 parameter keys instead of 4.
 """
+import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -188,6 +190,10 @@ def write_training_dataset_to_postgres(dataset: pd.DataFrame) -> None:
     conn = get_connection()
     try:
         with conn.cursor() as cur:
+            # Last-known-good recovery copy before wiping (see generate_
+            # synthetic_kpi_data.py) - one backup, overwritten each run.
+            cur.execute('DROP TABLE IF EXISTS training_dataset_12param_prev')
+            cur.execute('CREATE TABLE training_dataset_12param_prev AS SELECT * FROM training_dataset_12param')
             cur.execute('TRUNCATE TABLE training_dataset_12param')
             cur.executemany(
                 f'INSERT INTO training_dataset_12param ({column_list}) VALUES ({placeholders})',
@@ -236,6 +242,11 @@ def evaluate(model, X_test, y_test):
 
 
 def main():
+    parser = argparse.ArgumentParser(description='Train the 12-parameter deviation model.')
+    parser.add_argument('--force', action='store_true',
+                        help='Save the model even if mean test R2 is below the quality gate.')
+    args = parser.parse_args()
+
     batch_split = load_batch_split()
     raw = load_raw_from_postgres()
     dataset = build_feature_rows(raw, batch_split)
@@ -261,8 +272,22 @@ def main():
     print('Test-set metrics (final model, test set touched for the first time here):')
     print(metrics_df.to_string(index=False))
 
+    # Quality gate: refuse to overwrite the deployed model with one whose mean
+    # test R2 is below MIN_MEAN_TEST_R2 (a bad training run - data regression,
+    # dependency change - must not silently replace a good model). Overridable
+    # via env; pass --force to bypass for experiments.
+    MIN_MEAN_TEST_R2 = float(os.environ.get('MIN_MEAN_TEST_R2', '0.80'))
+    mean_test_r2 = float(metrics_df['R2'].mean())
+    print(f'\nMean test R2 = {mean_test_r2:.4f} (gate: >= {MIN_MEAN_TEST_R2})')
+    if mean_test_r2 < MIN_MEAN_TEST_R2 and not args.force:
+        sys.exit(f'ABORTED: mean test R2 {mean_test_r2:.4f} is below the {MIN_MEAN_TEST_R2} gate - '
+                 'model NOT saved. Re-run with --force to override.')
+
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     model_path = MODEL_DIR / 'paracetamol_random_forest_12param.joblib'
+    # Keep the previous model as a .bak so a regression is recoverable.
+    if model_path.exists():
+        model_path.replace(model_path.with_suffix('.joblib.bak'))
     joblib.dump(final_model, model_path)
 
     manifest = {

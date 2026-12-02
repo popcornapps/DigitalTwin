@@ -80,6 +80,7 @@ export default function Settings() {
     setStoppingId(runningBatchId);
     stopRunningBatch(runningBatchId)
       .then(() => loadBatches())
+      .catch((err) => setListError(err instanceof Error ? err.message : String(err)))
       .finally(() => setStoppingId(null));
   };
 

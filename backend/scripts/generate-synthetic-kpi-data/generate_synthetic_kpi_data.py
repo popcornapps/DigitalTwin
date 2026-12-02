@@ -50,8 +50,9 @@ already use.
 12 parameters, not 4 (updated for the Step 1/3 process-parameter expansion):
 the ORIGINAL 4 (Temperature/Process Pressure/Flow Rate/Agitator RPM) still
 drive the core of the KPI formula chain below, unchanged. As of the
-12-parameter causal-formula revision (GENERATION_METHOD_VERSION
-'v6-12param-causal8'), 4 of the 8 added parameters ALSO carry a small,
+12-parameter causal-formula revision (see GENERATION_METHOD_VERSION, now
+sourced from app.config.SYNTHETIC_KPI_GENERATION_METHOD_VERSION), 4 of the 8
+added parameters ALSO carry a small,
 independent causal weight - Filter Differential Pressure, Shaker Vibration
 Frequency, Inlet Air Humidity, Compressed Air Pressure - see
 compute_final_kpis's FILTER_DP_*/SHAKER_*/HUMIDITY_*/COMPRESSED_AIR_*
@@ -117,7 +118,7 @@ sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.db import get_connection  # noqa: E402
 
-GENERATION_METHOD_VERSION = 'v7-12param-causal8-noisefloor'
+from app.config import SYNTHETIC_KPI_GENERATION_METHOD_VERSION as GENERATION_METHOD_VERSION  # noqa: E402
 
 # The live-batch subsystem this agent serves only ever simulates one plant
 # and one product (backend/app/live/config.py's PLANTS list and
@@ -125,8 +126,7 @@ GENERATION_METHOD_VERSION = 'v7-12param-causal8-noisefloor'
 # in this system for the model to be trained on or applied to. Recorded here
 # for traceability, not used as a training feature (a constant column would
 # add no signal since nothing else varies).
-PLANT = 'Hyderabad Plant'
-PRODUCT = 'Paracetamol 500mg'
+from app.config import PLANT, PRODUCT  # noqa: E402  (single source of truth - see SC19)
 
 PARAMETER_KEYS = (
     'temperature', 'process_pressure', 'flow_rate', 'agitator_rpm',
@@ -872,6 +872,13 @@ def write_rows_to_postgres(rows) -> None:
     conn = get_connection()
     try:
         with conn.cursor() as cur:
+            # Keep the last-known-good rows as a recovery copy before wiping,
+            # so a bad-but-valid regeneration can be rolled back by hand
+            # (INSERT INTO ... SELECT * FROM ..._prev). One backup is retained;
+            # the next run overwrites it. All inside this transaction.
+            cur.execute('DROP TABLE IF EXISTS synthetic_kpi_training_dataset_12param_prev')
+            cur.execute('CREATE TABLE synthetic_kpi_training_dataset_12param_prev AS '
+                        'SELECT * FROM synthetic_kpi_training_dataset_12param')
             cur.execute('TRUNCATE TABLE synthetic_kpi_training_dataset_12param')
             # np.generic (numpy scalar types, e.g. the float64s rng.normal()/np.clip()
             # return, or the np.str_ rng_master.choice() returns for `scenario`) must

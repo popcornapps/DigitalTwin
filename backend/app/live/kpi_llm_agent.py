@@ -25,15 +25,9 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.live import ai_mode
 from app.live.azure_llm_client import StructuredAzureClientFactory
+from app.live.reasoning_common import URGENCY_LEVELS, build_langfuse_callbacks, validate_llm_output
 
 logger = logging.getLogger(__name__)
-
-URGENCY_LEVELS = [
-    'Immediate Action Required',
-    'Action Recommended Soon',
-    'Monitor Closely',
-    'Informational Only',
-]
 
 _OUTPUT_FIELDS = ('kpi_summary', 'deviation_explanation', 'urgency', 'recommended_action', 'operational_impact')
 
@@ -371,31 +365,27 @@ def generate_kpi_reasoning(context: dict) -> dict:
     if client is None:
         return {**_fallback_reasoning(context), 'reasoning_source': 'static'}
 
-    try:
-        # Deterministic trace_id from the batch id - every reasoning call for
-        # the same running batch lands under one Langfuse trace instead of a
-        # flat, unrelated list. The trace ID itself must be a 32-char hex
-        # hash (Langfuse's required format, can't be arbitrary text), so the
-        # batch id is also set as the trace's name/metadata - that's what's
-        # actually human-readable in the dashboard's Traces list.
-        from langfuse import get_client
-        from langfuse.langchain import CallbackHandler
-        batch_id = context['running_batch_id']
-        trace_id = get_client().create_trace_id(seed=batch_id)
-        handler = CallbackHandler(trace_context={'trace_id': trace_id})
+    batch_id = context['running_batch_id']
 
+    # Langfuse tracing is best-effort and built in its OWN try/except: a
+    # tracing outage (bad key, Langfuse unreachable) must never be mistaken
+    # for an Azure failure and silently degrade real reasoning to the static
+    # fallback. If the handler can't be built, we invoke with no callbacks.
+    # Deterministic trace_id from the batch id groups every call for one batch
+    # under a single Langfuse trace; the ID must be a 32-char hex hash, so the
+    # batch id is also the trace's name/metadata for human-readable lookup.
+    callbacks = build_langfuse_callbacks(batch_id, logger)
+
+    try:
         parsed = client.invoke(
             [SystemMessage(content=_SYSTEM_PROMPT), HumanMessage(content=_build_user_prompt(context))],
             config={
-                'callbacks': [handler],
+                'callbacks': callbacks,
                 'run_name': f'kpi-reasoning-{batch_id}',
                 'metadata': {'running_batch_id': batch_id, 'kpi_key': context.get('kpi_label')},
             },
         )
-        if parsed.get('urgency') not in URGENCY_LEVELS:
-            raise ValueError(f"model returned an invalid urgency value: {parsed.get('urgency')!r}")
-        if any(field not in parsed for field in _OUTPUT_FIELDS):
-            raise ValueError(f'model response missing required fields: {parsed.keys()}')
+        validate_llm_output(parsed, _OUTPUT_FIELDS)
         return {**parsed, 'reasoning_source': 'llm'}
     except Exception:
         logger.exception('Azure OpenAI call failed for KPI reasoning; falling back to deterministic heuristic')

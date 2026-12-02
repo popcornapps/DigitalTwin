@@ -18,6 +18,30 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
   onUnauthorized = handler;
 }
 
+// Shared response-status handling used by every helper below: on a 401 it
+// notifies AuthContext (so the app switches to the login screen), and for any
+// non-2xx it throws an ApiError carrying the backend's `detail` message (or a
+// generic fallback). Extracted so this logic lives in exactly one place
+// instead of being repeated in each fetch helper.
+async function throwIfNotOk(response: Response): Promise<void> {
+  if (response.ok) return;
+  if (response.status === 401) onUnauthorized?.();
+  const body = await response.json().catch(() => null);
+  throw new ApiError(body?.detail || `Request failed (${response.status})`);
+}
+
+// Safely parses a JSON response body. A 204 (or any empty / non-JSON body -
+// e.g. an action endpoint that returns nothing) would make response.json()
+// throw, so those resolve to undefined instead of blowing up the caller.
+async function parseJsonBody<T>(response: Response): Promise<T> {
+  if (response.status === 204) return undefined as T;
+  const contentType = response.headers.get('Content-Type') || '';
+  if (!contentType.includes('json')) return undefined as T;
+  const text = await response.text();
+  if (!text) return undefined as T;
+  return JSON.parse(text) as T;
+}
+
 // Every route under API_BASE_URL is gated by a session cookie on the
 // backend (app/main.py, app/auth.py) - 'include' sends it along.
 async function fetchJson<T>(path: string): Promise<T> {
@@ -28,13 +52,8 @@ async function fetchJson<T>(path: string): Promise<T> {
     throw new ApiError('Could not reach the prediction API. Is the backend running? (.venv/bin/uvicorn app.main:app --port 8000, from backend/)');
   }
 
-  if (!response.ok) {
-    if (response.status === 401) onUnauthorized?.();
-    const body = await response.json().catch(() => null);
-    throw new ApiError(body?.detail || `Request failed (${response.status})`);
-  }
-
-  return response.json();
+  await throwIfNotOk(response);
+  return parseJsonBody<T>(response);
 }
 
 async function postJson<T>(path: string, body?: unknown): Promise<T> {
@@ -50,13 +69,8 @@ async function postJson<T>(path: string, body?: unknown): Promise<T> {
     throw new ApiError('Could not reach the prediction API. Is the backend running? (.venv/bin/uvicorn app.main:app --port 8000, from backend/)');
   }
 
-  if (!response.ok) {
-    if (response.status === 401) onUnauthorized?.();
-    const body2 = await response.json().catch(() => null);
-    throw new ApiError(body2?.detail || `Request failed (${response.status})`);
-  }
-
-  return response.json();
+  await throwIfNotOk(response);
+  return parseJsonBody<T>(response);
 }
 
 export interface ValidTimeRange {
@@ -128,7 +142,6 @@ export interface BatchKPIs {
   oee_pct: number;
   total_energy_kwh: number;
   sec_kwh_per_kg: number;
-  generation_method_version: string;
   // ML KPI Prediction Agent's last-tick guess, captured at completion for
   // comparison against the real values above - null for historical batches
   // (e.g. PAR-119), which never ran through the live simulator.
@@ -540,15 +553,53 @@ export interface CopilotHistoryTurn {
 // one exchange) are ever actually used (backend/app/copilot/service.py's
 // HISTORY_EXCHANGE_LIMIT enforces this regardless of how many are sent) -
 // trimming here as well just keeps the request itself small.
+// Raised when the stream is deliberately stopped - either the caller aborted
+// (the user hit Stop / started a new chat) or it stalled past the idle
+// timeout. The UI can tell this apart from a real failure and avoid showing a
+// scary error for an intentional cancel.
+export class StreamAbortedError extends Error {
+  constructor(public reason: 'cancelled' | 'timeout') {
+    super(reason === 'timeout' ? 'The AI took too long to respond and was stopped.' : 'Stopped.');
+    this.name = 'StreamAbortedError';
+  }
+}
+
+// If the stream produces no data for this long, give up instead of leaving the
+// chat spinning forever (the backend LLM call itself is also time-bounded now).
+const COPILOT_STREAM_IDLE_TIMEOUT_MS = 60000;
+
 export async function streamCopilotMessage(
   message: string,
   conversationId: string | null,
   persona: string,
   history: CopilotHistoryTurn[],
   handlers: CopilotStreamHandlers,
+  signal?: AbortSignal,
 ): Promise<void> {
+  // One internal controller aborts the fetch for ANY reason: the caller's
+  // signal (Stop / New Chat) or our own idle-timeout watchdog.
+  const controller = new AbortController();
+  let timedOut = false;
+  const onCallerAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener('abort', onCallerAbort, { once: true });
+  }
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const armIdleTimeout = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { timedOut = true; controller.abort(); }, COPILOT_STREAM_IDLE_TIMEOUT_MS);
+  };
+  const cleanup = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    signal?.removeEventListener('abort', onCallerAbort);
+  };
+  // Normalizes an abort into the right typed error (timeout vs user-cancel).
+  const abortError = () => new StreamAbortedError(timedOut ? 'timeout' : 'cancelled');
+
   let response: Response;
   try {
+    armIdleTimeout();
     response = await fetch(`${API_BASE_URL}/copilot/chat`, {
       method: 'POST',
       credentials: 'include',
@@ -559,12 +610,16 @@ export async function streamCopilotMessage(
         history: history.slice(-10),
         ...(conversationId ? { conversation_id: conversationId } : {}),
       }),
+      signal: controller.signal,
     });
-  } catch {
+  } catch (err) {
+    cleanup();
+    if (controller.signal.aborted) throw abortError();
     throw new ApiError('Could not reach the prediction API. Is the backend running? (.venv/bin/uvicorn app.main:app --port 8000, from backend/)');
   }
 
   if (!response.ok) {
+    cleanup();
     if (response.status === 401) onUnauthorized?.();
     const body = await response.json().catch(() => null);
     throw new ApiError(body?.detail || `Request failed (${response.status})`);
@@ -574,13 +629,21 @@ export async function streamCopilotMessage(
   if (newConversationId) handlers.onConversationId(newConversationId);
 
   const reader = response.body?.getReader();
-  if (!reader) return;
+  if (!reader) { cleanup(); return; }
   const decoder = new TextDecoder();
-  // eslint-disable-next-line no-constant-condition
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    const text = decoder.decode(value, { stream: true });
-    if (text) handlers.onChunk(text);
+  try {
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      armIdleTimeout();  // got data - reset the stall watchdog
+      const text = decoder.decode(value, { stream: true });
+      if (text) handlers.onChunk(text);
+    }
+  } catch (err) {
+    if (controller.signal.aborted) throw abortError();
+    throw err;
+  } finally {
+    cleanup();
   }
 }

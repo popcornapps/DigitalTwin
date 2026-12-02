@@ -1,0 +1,157 @@
+# Azure DevOps CI/CD for PharmaTwin.
+#
+# Pipeline shape:
+#   Stage 1  Test     - backend unittest + frontend typecheck/lint/build   (every push/PR)
+#   Stage 2  Build    - build the single container image, push to ACR       (main branches only)
+#   Stage 3  Deploy   - roll it out to the Azure Container App              (GATED: manual approval)
+#
+# The whole app ships as ONE image (the backend serves the built SPA), so
+# there is a single Dockerfile at the repo root.
+#
+# ──────────────────────────────────────────────────────────────────────────
+# BEFORE THIS RUNS, set up in Azure DevOps (Project settings → Service
+# connections, and Pipelines → Environments):
+#   • An ARM service connection named `pharmatwin-azure` with push rights to
+#     the ACR and contributor on the resource group.
+#   • An Environment named `pharmatwin-prod` with a required-approval check
+#     (that approval is what makes the deploy manual/gated).
+# Adjust the variables below if your names differ.
+# ──────────────────────────────────────────────────────────────────────────
+
+trigger:
+  branches:
+    include:
+      - main
+      - frontend
+      - backend-frontend
+pr:
+  branches:
+    include:
+      - main
+
+variables:
+  azureServiceConnection: 'pharmatwin-azure'
+  resourceGroup: 'Digital-Twin-RG'
+  containerApp: 'digitaltwin-app'
+  acrName: 'digitaltwinacr2026'
+  acrLoginServer: 'digitaltwinacr2026.azurecr.io'
+  imageRepo: 'pharmatwin'
+  imageTag: '$(Build.SourceVersion)'   # the git commit SHA - traceable, rollback-friendly
+  # Only build/deploy from these branches (tests still run on PRs).
+  isDeployableBranch: $[or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), eq(variables['Build.SourceBranch'], 'refs/heads/backend-frontend'))]
+
+stages:
+  # ── Stage 1: Test ────────────────────────────────────────────────────────
+  - stage: Test
+    displayName: Test
+    jobs:
+      - job: backend
+        displayName: Backend tests
+        pool:
+          vmImage: ubuntu-latest
+        variables:
+          DATABASE_URL: 'postgresql://localhost/none'   # tests are hermetic; value just needs to exist
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: '3.12'
+          - script: |
+              python -m pip install --upgrade pip
+              pip install -r requirements.txt
+            workingDirectory: backend
+            displayName: Install backend deps
+          - script: python -m unittest discover -s tests -v
+            workingDirectory: backend
+            displayName: Run backend tests
+
+      - job: frontend
+        displayName: Frontend typecheck / lint / build
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: NodeTool@0
+            inputs:
+              versionSpec: '20.x'
+          - script: npm ci
+            workingDirectory: frontend
+            displayName: Install frontend deps
+          - script: npx tsc --noEmit
+            workingDirectory: frontend
+            displayName: Type-check
+          - script: npx vitest run
+            workingDirectory: frontend
+            displayName: Unit tests
+          - script: npm run lint || true   # reported, not yet gating (pre-existing backlog)
+            workingDirectory: frontend
+            displayName: Lint
+          - script: npm run build
+            workingDirectory: frontend
+            displayName: Build
+
+  # ── Stage 2: Build & push image ──────────────────────────────────────────
+  - stage: BuildImage
+    displayName: Build & push image
+    dependsOn: Test
+    condition: and(succeeded(), eq(variables.isDeployableBranch, true))
+    jobs:
+      - job: build
+        displayName: Build image and push to ACR
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          # `az acr build` builds in the cloud (native linux/amd64 - avoids the
+          # QEMU cross-build issue the Dockerfile comments describe) and pushes.
+          - task: AzureCLI@2
+            displayName: az acr build
+            inputs:
+              azureSubscription: $(azureServiceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az acr build \
+                  --registry $(acrName) \
+                  --image $(imageRepo):$(imageTag) \
+                  --image $(imageRepo):latest \
+                  .
+
+  # ── Stage 3: Deploy (GATED) ──────────────────────────────────────────────
+  - stage: Deploy
+    displayName: Deploy to Container App
+    dependsOn: BuildImage
+    condition: and(succeeded(), eq(variables.isDeployableBranch, true))
+    jobs:
+      - deployment: deploy
+        displayName: Roll out new revision
+        pool:
+          vmImage: ubuntu-latest
+        # The approval check on this Environment is what makes the deploy
+        # manual - the pipeline pauses here until someone approves.
+        environment: pharmatwin-prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: AzureCLI@2
+                  displayName: az containerapp update
+                  inputs:
+                    azureSubscription: $(azureServiceConnection)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      az containerapp update \
+                        --name $(containerApp) \
+                        --resource-group $(resourceGroup) \
+                        --image $(acrLoginServer)/$(imageRepo):$(imageTag)
+                - task: AzureCLI@2
+                  displayName: Verify health
+                  inputs:
+                    azureSubscription: $(azureServiceConnection)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      FQDN=$(az containerapp show -n $(containerApp) -g $(resourceGroup) \
+                        --query properties.configuration.ingress.fqdn -o tsv)
+                      echo "Checking https://$FQDN/api/health"
+                      curl -fsS "https://$FQDN/api/health" && echo " OK"
+
+# Rollback is a traffic switch to the previous revision - see docs/ROLLBACK.md.

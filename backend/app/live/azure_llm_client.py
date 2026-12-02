@@ -24,7 +24,16 @@ except ImportError:
 _AZURE_ENDPOINT = os.environ.get('AZURE_OPENAI_ENDPOINT')
 _AZURE_API_KEY = os.environ.get('AZURE_OPENAI_API_KEY')
 _AZURE_DEPLOYMENT = os.environ.get('AZURE_OPENAI_DEPLOYMENT')
-_AZURE_API_VERSION = os.environ.get('AZURE_OPENAI_API_VERSION', '2024-08-01-preview')
+from app.config import AZURE_OPENAI_API_VERSION_DEFAULT
+
+_AZURE_API_VERSION = os.environ.get('AZURE_OPENAI_API_VERSION', AZURE_OPENAI_API_VERSION_DEFAULT)
+
+# Without these, a hung Azure call rides the SDK's ~600s default - long enough
+# to block an SSE request for minutes and exhaust the KPI agent's thread pool.
+# Cap it at ~30s (these are short structured-output calls) with a couple of
+# retries for transient 429/5xx. Both overridable via env.
+_AZURE_TIMEOUT_SECONDS = float(os.environ.get('AZURE_OPENAI_TIMEOUT_SECONDS', '30'))
+_AZURE_MAX_RETRIES = int(os.environ.get('AZURE_OPENAI_MAX_RETRIES', '2'))
 
 
 class StructuredAzureClientFactory:
@@ -69,6 +78,8 @@ class StructuredAzureClientFactory:
                     api_key=_AZURE_API_KEY,
                     api_version=_AZURE_API_VERSION,
                     azure_deployment=_AZURE_DEPLOYMENT,
+                    timeout=_AZURE_TIMEOUT_SECONDS,
+                    max_retries=_AZURE_MAX_RETRIES,
                 )
                 # with_structured_output requires a top-level 'title' on a
                 # raw JSON schema (used as the underlying function name) -

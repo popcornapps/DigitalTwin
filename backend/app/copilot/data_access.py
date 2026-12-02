@@ -94,8 +94,20 @@ def _resolve_plant(plant: str | None) -> str | None:
     if not plant:
         return plant
     needle = plant.strip().lower()
-    for known in live_config.PLANTS:
-        if needle in known.lower() or known.lower() in needle:
+    # One-directional containment only: the model's (shorter) guess must appear
+    # INSIDE a known plant name - e.g. "hyderabad" -> "Hyderabad Plant". The old
+    # code also matched when a known name appeared inside the needle, which let
+    # an overly-long/loose string mis-resolve to the wrong plant. Prefer an
+    # exact (case-insensitive) match, then a prefix, then containment.
+    lowered = [(known, known.lower()) for known in live_config.PLANTS]
+    for known, kl in lowered:
+        if needle == kl:
+            return known
+    for known, kl in lowered:
+        if kl.startswith(needle):
+            return known
+    for known, kl in lowered:
+        if needle in kl:
             return known
     return plant
 

@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 
 class RunningBatchSummary(BaseModel):
@@ -104,3 +104,28 @@ class CreateRunningBatchRequest(BaseModel):
     # reaches the simulator.
     scenario_profile: Literal['Normal', 'Warning', 'Critical'] = 'Normal'
     drifting_parameter: str | None = None
+
+    # The UI only ever sends values from its plant/parameter dropdowns, but the
+    # API itself accepted any string: an unknown plant or a misspelled
+    # drifting_parameter is silently a no-op in the simulator (the batch gets
+    # labelled Warning/Critical but never actually drifts). Validate against the
+    # real sets so a bad direct/automated call is a clean 422, not a silent
+    # mislabeled batch. (Imported lazily to avoid any schema<->config import
+    # ordering surprises.)
+    @field_validator('plant')
+    @classmethod
+    def _validate_plant(cls, v: str) -> str:
+        from app.live import config
+        if v not in config.PLANTS:
+            raise ValueError(f'unknown plant: {v!r}')
+        return v
+
+    @field_validator('drifting_parameter')
+    @classmethod
+    def _validate_drifting_parameter(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        from app.live import config
+        if v not in config.PARAMETER_KEYS:
+            raise ValueError(f'unknown drifting_parameter: {v!r}')
+        return v

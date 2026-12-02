@@ -195,6 +195,10 @@ class DeviationAlert:
     # into one field would hide one or the other.
     human_decision: str | None = None  # 'Acknowledged' | 'Rejected' | None
     human_decision_at: datetime | None = None
+    # WHO made the acknowledge/reject decision (the authenticated operator's
+    # identity, e.g. email) - required for a real pharma audit trail ("who
+    # approved this deviation?"). None until a human decides.
+    decided_by: str | None = None
     # Cache key for deciding whether the persisted LLM reasoning above needs
     # regenerating (new alert, severity change, or the ranked root-cause
     # candidates changed) - not serialized to the API.

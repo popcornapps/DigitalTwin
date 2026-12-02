@@ -49,7 +49,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = () => {
-    window.location.href = '/api/auth/logout';
+    // POST (not a GET navigation) so logout can't be triggered cross-site
+    // (e.g. a forged <img>). The backend clears the session and returns the
+    // Entra logout URL, which we then navigate to. Falls back to the app root
+    // if the request fails.
+    fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+      .then((r) => r.json())
+      .then((data) => { window.location.href = data.logout_url; })
+      .catch(() => { window.location.href = '/'; });
   };
 
   return <AuthContext.Provider value={{ status, user, logout }}>{children}</AuthContext.Provider>;

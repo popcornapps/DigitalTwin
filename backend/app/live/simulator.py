@@ -31,6 +31,17 @@ SEVERITY_MULTIPLIER = {'Normal': 0.0, 'Warning': 0.5, 'Critical': 1.0}
 BURST_INTERVAL_MINUTES = 45.0
 BURST_DURATION_MINUTES = 12.0
 
+# Baseline plateau setpoints - named rather than left as inline magic numbers.
+# These are the physical process targets the baseline curves ramp between (see
+# the per-parameter _*_baseline methods below); values unchanged from the
+# original inline literals.
+AGITATOR_DRY_MIX_RPM = 18.0       # agitator plateau during dry mixing
+AGITATOR_WET_MASS_RPM = 22.0      # agitator plateau during wet massing
+FLOW_PLATEAU_LPM = 48.5           # flow-rate plateau during drying
+TEMP_DRYING_PLATEAU_C = 65.0      # drying steady-state temperature
+TEMP_DRYING_DIP_C = 1.2           # mid-drying sinusoidal dip amplitude
+TEMP_SHEAR_BUMP_PER_RPM = 0.06    # frictional heating per RPM above dry-mix speed
+
 
 class BatchSimulator:
     def __init__(self, running_batch_id: str, scenario_profile: str, drifting_parameter: str | None):
@@ -104,15 +115,15 @@ class BatchSimulator:
         if t < b['dispensing_end']:
             return 0.0
         if t < ramp_to_dry_mix_end:
-            return _lerp(t, b['dispensing_end'], ramp_to_dry_mix_end, 0, 18)
+            return _lerp(t, b['dispensing_end'], ramp_to_dry_mix_end, 0, AGITATOR_DRY_MIX_RPM)
         if t < b['dry_mixing_end']:
-            return 18.0
+            return AGITATOR_DRY_MIX_RPM
         if t < ramp_to_wet_mass_end:
-            return _lerp(t, b['dry_mixing_end'], ramp_to_wet_mass_end, 18, 22)
+            return _lerp(t, b['dry_mixing_end'], ramp_to_wet_mass_end, AGITATOR_DRY_MIX_RPM, AGITATOR_WET_MASS_RPM)
         if t < b['wet_massing_end']:
-            return 22.0
+            return AGITATOR_WET_MASS_RPM
         if t < ramp_down_end:
-            return _lerp(t, b['wet_massing_end'], ramp_down_end, 22, 0)
+            return _lerp(t, b['wet_massing_end'], ramp_down_end, AGITATOR_WET_MASS_RPM, 0)
         return 0.0
 
     def _flow_rate_baseline(self, t: float) -> float:
@@ -123,11 +134,11 @@ class BatchSimulator:
         if t < b['transfer_end']:
             return 0.0
         if t < ramp_up_end:
-            return _lerp(t, b['transfer_end'], ramp_up_end, 0, 48.5)
+            return _lerp(t, b['transfer_end'], ramp_up_end, 0, FLOW_PLATEAU_LPM)
         if t < b['drying_end']:
-            return 48.5
+            return FLOW_PLATEAU_LPM
         if t < ramp_down_end:
-            return _lerp(t, b['drying_end'], ramp_down_end, 48.5, 0)
+            return _lerp(t, b['drying_end'], ramp_down_end, FLOW_PLATEAU_LPM, 0)
         return 0.0
 
     def _process_pressure_baseline(self, t: float) -> float:
@@ -159,18 +170,21 @@ class BatchSimulator:
         elif t < b['transfer_end']:
             base = 34.0
         elif t < drying_ramp_end:
-            base = _lerp(t, b['transfer_end'], drying_ramp_end, 34.0, 65.0)
+            base = _lerp(t, b['transfer_end'], drying_ramp_end, 34.0, TEMP_DRYING_PLATEAU_C)
         elif t < drying_plateau_end:
-            dip = 1.2 * math.sin((math.pi * (t - drying_ramp_end)) / (drying_plateau_end - drying_ramp_end))
-            base = 65.0 - dip
+            dip = TEMP_DRYING_DIP_C * math.sin((math.pi * (t - drying_ramp_end)) / (drying_plateau_end - drying_ramp_end))
+            base = TEMP_DRYING_PLATEAU_C - dip
         elif t < b['drying_end']:
-            base = _lerp(t, drying_plateau_end, b['drying_end'], 65.0, 66.8)
+            base = _lerp(t, drying_plateau_end, b['drying_end'], TEMP_DRYING_PLATEAU_C, 66.8)
         elif t < b['cooling_end']:
             base = _lerp(t, b['drying_end'], b['cooling_end'], 66.8, 42.0)
         else:
             base = 42.0
 
-        shear_bump = 0.06 * max(0.0, current_rpm - 18) if b['dry_mixing_end'] <= t < b['wet_massing_end'] else 0.0
+        shear_bump = (
+            TEMP_SHEAR_BUMP_PER_RPM * max(0.0, current_rpm - AGITATOR_DRY_MIX_RPM)
+            if b['dry_mixing_end'] <= t < b['wet_massing_end'] else 0.0
+        )
         return base + shear_bump
 
     # --- The 8 new parameters' baseline curves - correlated with the

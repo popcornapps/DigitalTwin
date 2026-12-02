@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { XCircle } from 'lucide-react';
 import type { KPIDefinition } from '../lib/kpiDefinitions';
@@ -24,6 +25,13 @@ interface KPIInfoModalProps {
 }
 
 export function KPIInfoModal({ kpiDefinition, currentValue, currentCalculation, hideFormula, minimal, onClose }: KPIInfoModalProps) {
+  // Close on Escape - keyboard users can dismiss the dialog without a mouse.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   const getCategoryColor = (category: KPIDefinition['category']) => {
     switch (category) {
       case 'efficiency': return 'text-indigo-600 bg-indigo-50 border-indigo-200';
@@ -40,7 +48,7 @@ export function KPIInfoModal({ kpiDefinition, currentValue, currentCalculation, 
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white/70 backdrop-blur-[2px]" onClick={onClose}>
-      <div className={`bg-white rounded-2xl border border-gray-200 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full flex flex-col overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5 ${minimal ? 'max-w-xs' : 'max-w-xl max-h-[85vh]'}`} onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={kpiDefinition.name} className={`bg-white rounded-2xl border border-gray-200 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full flex flex-col overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5 ${minimal ? 'max-w-xs' : 'max-w-xl max-h-[85vh]'}`} onClick={(e) => e.stopPropagation()}>
 
         {/* Header */}
         <div className={`border-b border-gray-100 flex justify-between items-start bg-gray-50 shrink-0 ${minimal ? 'px-4 py-3' : 'px-5 py-4'}`}>

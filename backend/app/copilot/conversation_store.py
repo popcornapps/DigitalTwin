@@ -27,12 +27,26 @@ def new_conversation_id() -> str:
     return uuid.uuid4().hex
 
 
+def _purge_expired(now: float | None = None) -> None:
+    """Drop every expired conversation AND its lock, so both dicts stay bounded
+    by the count of ACTIVE conversations rather than growing forever with one
+    entry per conversation id ever seen (the lock dict in particular was never
+    swept). Safe to call outside any conversation's lock: only already-expired
+    entries are removed, never one being actively appended to (its expires_at
+    was just refreshed)."""
+    now = now if now is not None else time.time()
+    for cid in [cid for cid, convo in _conversations.items() if convo['expires_at'] < now]:
+        del _conversations[cid]
+        _locks.pop(cid, None)
+
+
 def get_history(conversation_id: str) -> list[dict]:
     convo = _conversations.get(conversation_id)
     if convo is None:
         return []
     if convo['expires_at'] < time.time():
         del _conversations[conversation_id]
+        _locks.pop(conversation_id, None)
         return []
     return convo['messages']
 
@@ -46,3 +60,6 @@ async def append_turn(conversation_id: str, user_message: str, reply: str) -> No
         _conversations[conversation_id] = {
             'messages': messages, 'expires_at': time.time() + CONVERSATION_TTL_SECONDS,
         }
+    # Sweep other expired conversations/locks now that this one's lock is
+    # released (cheap at this scale, keeps both dicts from growing unbounded).
+    _purge_expired()

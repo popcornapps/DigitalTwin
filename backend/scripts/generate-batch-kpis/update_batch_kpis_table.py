@@ -66,25 +66,31 @@ def main():
 
     print(f'{"APPLYING" if args.apply else "DRY RUN"} - {len(batch_ids)} batch_kpis rows in scope\n')
 
-    changed = 0
-    for batch_id in batch_ids:
-        # float(...) - pandas .loc returns numpy scalar types (e.g. np.float64),
-        # which psycopg2 in this environment stringifies as "np.float64(...)"
-        # literal text instead of binding as a parameter. Plain Python floats
-        # bind correctly.
-        new_row = {col: (float(new_kpis.loc[batch_id, col]) if col != 'generation_method_version' else 'v3')
-                   for col in BATCH_KPIS_UPDATE_COLUMNS}
-        old_row = old_kpis[batch_id]
-        diffs = {
-            col: (old_row[col], new_row[col]) for col in BATCH_KPIS_UPDATE_COLUMNS
-            if col != 'generation_method_version' and old_row[col] != new_row[col]
-        }
-        if diffs:
-            changed += 1
-            print(f'{batch_id}: ' + ', '.join(f'{c} {o}->{n}' for c, (o, n) in diffs.items()))
+    # Single connection + single transaction for the whole apply (committed
+    # once at the end), instead of opening a new connection and committing per
+    # batch (~121 connections). Faster, and ATOMIC: a failure partway no longer
+    # leaves half the batches updated and half not - it all rolls back.
+    conn = get_connection() if args.apply else None
+    try:
+        cur = conn.cursor() if args.apply else None
+        changed = 0
+        for batch_id in batch_ids:
+            # float(...) - pandas .loc returns numpy scalar types (e.g. np.float64),
+            # which psycopg2 in this environment stringifies as "np.float64(...)"
+            # literal text instead of binding as a parameter. Plain Python floats
+            # bind correctly.
+            new_row = {col: (float(new_kpis.loc[batch_id, col]) if col != 'generation_method_version' else 'v3')
+                       for col in BATCH_KPIS_UPDATE_COLUMNS}
+            old_row = old_kpis[batch_id]
+            diffs = {
+                col: (old_row[col], new_row[col]) for col in BATCH_KPIS_UPDATE_COLUMNS
+                if col != 'generation_method_version' and old_row[col] != new_row[col]
+            }
+            if diffs:
+                changed += 1
+                print(f'{batch_id}: ' + ', '.join(f'{c} {o}->{n}' for c, (o, n) in diffs.items()))
 
-        if args.apply:
-            with get_connection() as conn, conn.cursor() as cur:
+            if args.apply:
                 cur.execute(
                     """
                     UPDATE batch_kpis SET
@@ -111,7 +117,16 @@ def main():
                         'assay_pct': float(new_batches.loc[batch_id, 'assay_pct']),
                     },
                 )
-                conn.commit()
+
+        if args.apply:
+            conn.commit()
+    except Exception:
+        if conn is not None:
+            conn.rollback()
+        raise
+    finally:
+        if conn is not None:
+            conn.close()
 
     print(f'\n{changed} of {len(batch_ids)} batches have a real value change.')
     if not args.apply:

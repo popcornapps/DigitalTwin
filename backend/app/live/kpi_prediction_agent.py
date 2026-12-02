@@ -72,6 +72,8 @@ calibrated to the real golden batch in the first place.
 """
 import concurrent.futures
 import json
+import os
+import threading
 
 import numpy as np
 
@@ -82,10 +84,11 @@ from app.live import kpi_llm_agent
 from app.live.ml_bridge import compute_live_feature_row
 from app.live.service import get_recent_readings
 
-# Points at the 12-parameter model (scripts/train-synthetic-kpi-model/
-# train_synthetic_kpi_model_12param.py) - the original 4-parameter
-# synthetic_kpi_random_forest.joblib/manifest stay on disk, just
-# unreferenced, so this is a reversible cutover, not a deletion.
+# AUTHORITATIVE: the 12-parameter model is the single source of truth for KPI
+# prediction (scripts/train-synthetic-kpi-model/train_synthetic_kpi_model_12param.py).
+# The original 4-parameter synthetic_kpi_random_forest.joblib/manifest are
+# DEPRECATED and unused - nothing in the live app references them. Do not add
+# new 4-param code paths; retrain/extend only the 12-param pipeline.
 MODEL_PATH = MODEL_DIR / 'synthetic_kpi_random_forest_12param.joblib'
 MANIFEST_PATH = MODEL_DIR / 'synthetic_kpi_random_forest_12param_manifest.json'
 
@@ -482,6 +485,22 @@ HISTORY_MINUTES = 5
 # principle the real Deviation Agent's alert_registry already applies.
 _reasoning_cache: dict[tuple[str, str], tuple[tuple, dict]] = {}
 
+# Global ceiling on concurrent Azure reasoning calls across ALL in-flight
+# predict_kpis() requests. Each request already fans out up to 5 calls (one per
+# cache-missed KPI); without a shared cap, N simultaneous requests x 5 = an
+# unbounded burst that trips Azure 429s. This semaphore bounds the total fleet-
+# wide; the per-request ThreadPoolExecutor is also capped to it. Overridable
+# via env. (429 retry/backoff itself is handled by the Azure client's
+# max_retries - see app.live.azure_llm_client.)
+_KPI_LLM_MAX_CONCURRENCY = int(os.environ.get('KPI_LLM_MAX_CONCURRENCY', '5'))
+_kpi_llm_semaphore = threading.Semaphore(_KPI_LLM_MAX_CONCURRENCY)
+# predict_kpis() runs in a worker thread (asyncio.to_thread), and so does the
+# continuous-demo cleanup that calls purge_reasoning_cache() - two different
+# threads mutating this dict concurrently. Guard every access so a purge's
+# `del` can't race a predict's write into "dictionary changed size during
+# iteration" or a torn read.
+_reasoning_cache_lock = threading.Lock()
+
 
 def purge_reasoning_cache(running_batch_id: str) -> None:
     """Drops every cached reasoning entry (one per KPI, up to 5) for a batch
@@ -491,8 +510,9 @@ def purge_reasoning_cache(running_batch_id: str) -> None:
     grow forever across a long-running continuous demo. Safe to call for a
     batch with no cached entries at all (e.g. one that never had a KPI
     prediction requested)."""
-    for key in [k for k in _reasoning_cache if k[0] == running_batch_id]:
-        del _reasoning_cache[key]
+    with _reasoning_cache_lock:
+        for key in [k for k in _reasoning_cache if k[0] == running_batch_id]:
+            del _reasoning_cache[key]
 
 # Nominal batch length, in minutes - still used below by _evidence_ceiling
 # to judge "how much of a batch has actually happened yet" for confidence.
@@ -724,7 +744,8 @@ def predict_kpis(running_batch_id: str, elapsed_minutes: int, plant: str) -> dic
         # to Agent LLM mode.
         fingerprint = (current_ai_mode, status, top_contributors[0]['key'] if top_contributors else None, weak_signal)
         cache_key = (running_batch_id, kpi_key)
-        cached = _reasoning_cache.get(cache_key)
+        with _reasoning_cache_lock:
+            cached = _reasoning_cache.get(cache_key)
 
         calcs.append({
             'kpi_key': kpi_key, 'predicted': predicted, 'golden_value': golden_value,
@@ -745,28 +766,35 @@ def predict_kpis(running_batch_id: str, elapsed_minutes: int, plant: str) -> dic
     to_compute = [c for c in calcs if c['reasoning'] is None]
     if to_compute:
         def _reason_for(calc):
-            return kpi_llm_agent.generate_kpi_reasoning({
-                'running_batch_id': running_batch_id,
-                'plant': plant,
-                'elapsed_minutes': elapsed_minutes,
-                'kpi_label': KPI_LABELS[calc['kpi_key']],
-                'unit': KPI_UNITS[calc['kpi_key']],
-                'predicted': calc['predicted'],
-                'golden': calc['golden_value'],
-                'deviation_pct': calc['raw_deviation_pct'],
-                'status': calc['status'],
-                'confidence': calc['confidence'],
-                'contributing_parameters': calc['top_contributors'],
-                'weak_signal': calc['weak_signal'],
-                'kpi_formula_note': KPI_CONTEXT_NOTES.get(calc['kpi_key']),
-                'components': calc['components'],
-            })
+            # Hold a global slot for the duration of the Azure call so total
+            # in-flight reasoning stays under _KPI_LLM_MAX_CONCURRENCY across
+            # every concurrent predict_kpis() request, not just within one.
+            with _kpi_llm_semaphore:
+                return kpi_llm_agent.generate_kpi_reasoning({
+                    'running_batch_id': running_batch_id,
+                    'plant': plant,
+                    'elapsed_minutes': elapsed_minutes,
+                    'kpi_label': KPI_LABELS[calc['kpi_key']],
+                    'unit': KPI_UNITS[calc['kpi_key']],
+                    'predicted': calc['predicted'],
+                    'golden': calc['golden_value'],
+                    'deviation_pct': calc['raw_deviation_pct'],
+                    'status': calc['status'],
+                    'confidence': calc['confidence'],
+                    'contributing_parameters': calc['top_contributors'],
+                    'weak_signal': calc['weak_signal'],
+                    'kpi_formula_note': KPI_CONTEXT_NOTES.get(calc['kpi_key']),
+                    'components': calc['components'],
+                })
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=len(to_compute)) as executor:
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=min(len(to_compute), _KPI_LLM_MAX_CONCURRENCY)
+        ) as executor:
             fresh_reasonings = list(executor.map(_reason_for, to_compute))
         for calc, reasoning in zip(to_compute, fresh_reasonings):
             calc['reasoning'] = reasoning
-            _reasoning_cache[calc['cache_key']] = (calc['fingerprint'], reasoning)
+            with _reasoning_cache_lock:
+                _reasoning_cache[calc['cache_key']] = (calc['fingerprint'], reasoning)
 
     kpis = [
         {

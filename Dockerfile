@@ -49,5 +49,21 @@ COPY backend/models/paracetamol_random_forest_12param.joblib \
 
 COPY --from=frontend-build /app/frontend/dist ./static
 
+# Run as a non-root user: a code-exec or dependency vuln in the FastAPI/LLM
+# stack then lands as an unprivileged user instead of root, containing the
+# blast radius and making container escape harder. /app is chowned so the app
+# can still read models/data and write any runtime files it needs.
+RUN useradd --system --create-home --shell /usr/sbin/nologin appuser \
+    && chown -R appuser:appuser /app
+USER appuser
+
 EXPOSE 8000
+
+# Liveness: hit the real /api/health endpoint (app/main.py). Uses Python's
+# stdlib rather than curl (not installed in the slim image). start-period gives
+# the model load time to finish before failures count, so a slow cold start
+# isn't mistaken for an unhealthy container.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
+  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/health', timeout=4).status == 200 else 1)" || exit 1
+
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

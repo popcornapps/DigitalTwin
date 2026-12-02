@@ -1,12 +1,19 @@
+from typing import Literal
+
 from pydantic import BaseModel
+
+# The only two AI modes (see app.live.ai_mode). Constraining the request at the
+# schema boundary means an invalid value is a clean 422 (and self-documents in
+# the OpenAPI schema) instead of being validated later in business logic.
+AIMode = Literal['static', 'agent_llm']
 
 
 class AIModeOut(BaseModel):
-    mode: str  # 'static' | 'agent_llm'
+    mode: AIMode
 
 
 class AIModeIn(BaseModel):
-    mode: str
+    mode: AIMode
 
 
 class TickIntervalOut(BaseModel):

@@ -13,7 +13,7 @@
 
 BEGIN;
 
-CREATE TABLE synthetic_kpi_training_dataset_12param (
+CREATE TABLE IF NOT EXISTS synthetic_kpi_training_dataset_12param (
     batch_id                                       text NOT NULL,
     scenario                                        text NOT NULL,
     split                                           text NOT NULL CHECK (split IN ('train', 'test')),
@@ -103,6 +103,6 @@ CREATE TABLE synthetic_kpi_training_dataset_12param (
     PRIMARY KEY (batch_id, elapsed_minutes)
 );
 
-CREATE INDEX idx_synthetic_kpi_12param_split ON synthetic_kpi_training_dataset_12param (split);
+CREATE INDEX IF NOT EXISTS idx_synthetic_kpi_12param_split ON synthetic_kpi_training_dataset_12param (split);
 
 COMMIT;

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { LineChart, Line, ReferenceArea, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import {
   Info, Loader2, AlertTriangle, Square, Bot,
@@ -7,47 +6,21 @@ import {
 } from 'lucide-react';
 import {
   fetchTimeline, fetchParameterConfig, fetchGoldenEnvelope, GOLDEN_BATCH_ID,
-  fetchRunningBatches, fetchRunningBatchTelemetry, stopRunningBatch,
+  fetchRunningBatchTelemetry, stopRunningBatch,
   fetchAiMode, setAiMode, fetchTickIntervalSeconds,
 } from '../lib/api';
 import type {
   TimelineResponse, ParameterConfigEntry, GoldenEnvelopePoint,
-  RunningBatchSummary, RunningBatchTelemetryResponse, AIMode,
+  RunningBatchTelemetryResponse, AIMode,
 } from '../lib/api';
+import { useRunningBatchSelection } from '../hooks/useRunningBatchSelection';
+import { LIVE_POLL_INTERVAL_MS, CONFIDENCE_STYLE, URGENCY_STYLE } from '../lib/liveBatchConstants';
+import type { Status } from '../lib/liveBatchConstants';
 
 const WARNING_MARGIN_FRACTION = 0.15;
-const LIVE_POLL_INTERVAL_MS = 3000;
 const HISTORY_MINUTES = 10;
 
-type Status = 'normal' | 'warning' | 'critical';
-
-// Picks which batch should be selected: the URL's own `batch` param if it's
-// still a real batch in the current list (so a refresh/revisit restores
-// exactly what was being viewed), otherwise the first RUNNING batch (never
-// a Completed/Stopped one, unlike the old data[0] default), otherwise
-// whatever's first in the list.
-// localStorage backstop for the URL param: navigating to a DIFFERENT page
-// (e.g. via the sidebar) and back starts that page's URL fresh with no
-// ?batch= at all - the query string doesn't travel with you the way it does
-// on a plain same-page refresh. localStorage does survive that, so it's
-// consulted as a second choice right after the URL, before falling back to
-// picking a batch from scratch.
 const LAST_BATCH_STORAGE_KEY = 'processMonitoring.selectedRunningBatchId';
-
-// Picks which batch should be selected: the URL's own `batch` param first
-// (an explicit/shareable choice), then the last one persisted to
-// localStorage, then the first RUNNING batch (never a Completed/Stopped
-// one, unlike the old data[0] default) - only if none of those are still a
-// real batch in the current list.
-function pickDefaultBatchId(data: RunningBatchSummary[], urlBatchId: string | null): string | null {
-  const storedBatchId = localStorage.getItem(LAST_BATCH_STORAGE_KEY);
-  for (const candidate of [urlBatchId, storedBatchId]) {
-    if (candidate && data.some((b) => b.running_batch_id === candidate)) return candidate;
-  }
-  const running = data.find((b) => b.status === 'Running');
-  if (running) return running.running_batch_id;
-  return data.length > 0 ? data[0].running_batch_id : null;
-}
 
 // This page only ever shows running batches now (Completed Batches mode was
 // removed as redundant - Batch Explorer already covers browsing finished
@@ -132,53 +105,25 @@ const AGENT_STATUS_BADGE: Record<Status, string> = {
   critical: 'bg-red-100 text-red-800',
 };
 
-const CONFIDENCE_STYLE: Record<string, string> = {
-  High: 'text-emerald-700',
-  Medium: 'text-amber-700',
-  Low: 'text-gray-500',
-};
-
 const TRIGGER_LABEL: Record<string, string> = {
   current: 'Active deviation',
   predicted: 'Forecasted deviation',
   both: 'Active + forecasted deviation',
 };
 
-// Urgency is the LLM reasoning layer's operational-priority call (Azure
-// OpenAI, synthesized from the deterministic evidence) - most-to-least
-// urgent, styled to read at a glance.
-const URGENCY_STYLE: Record<string, string> = {
-  'Immediate Action Required': 'bg-red-600 text-white',
-  'Action Recommended Soon': 'bg-amber-500 text-white',
-  'Monitor Closely': 'bg-amber-100 text-amber-800',
-  'Informational Only': 'bg-gray-100 text-gray-600',
-};
-
 export default function ProcessMonitoring() {
   const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
 
-  const [runningBatches, setRunningBatches] = useState<RunningBatchSummary[]>([]);
-  const [runningBatchesLoading, setRunningBatchesLoading] = useState(true);
-  const [runningBatchesError, setRunningBatchesError] = useState<string | null>(null);
-
-  // Selected batch lives in the URL (?batch=...), not local state - survives
-  // a page refresh and is restored on revisit, instead of resetting to
-  // whatever the mount effect below happens to pick first.
-  const [searchParams, setSearchParams] = useSearchParams();
-  const selectedRunningBatchId = searchParams.get('batch');
-  const setSelectedRunningBatchId = (id: string | null) => {
-    if (id) localStorage.setItem(LAST_BATCH_STORAGE_KEY, id);
-    else localStorage.removeItem(LAST_BATCH_STORAGE_KEY);
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (id) next.set('batch', id);
-        else next.delete('batch');
-        return next;
-      },
-      { replace: true },
-    );
-  };
+  const {
+    runningBatches,
+    setRunningBatches,
+    runningBatchesLoading,
+    runningBatchesError,
+    setRunningBatchesError,
+    selectedRunningBatchId,
+    setSelectedRunningBatchId,
+    selectedRunningBatch,
+  } = useRunningBatchSelection(LAST_BATCH_STORAGE_KEY);
   const [runningTelemetry, setRunningTelemetry] = useState<RunningBatchTelemetryResponse | null>(null);
 
   // --- Shared reference data ---
@@ -204,8 +149,6 @@ export default function ProcessMonitoring() {
   // with backend/app/live/config.py's actual speed profile.
   const [tickIntervalSeconds, setTickIntervalSeconds] = useState<number | null>(null);
 
-  const selectedRunningBatch = runningBatches.find((b) => b.running_batch_id === selectedRunningBatchId) ?? null;
-
   useEffect(() => {
     fetchParameterConfig().then(setParamConfig).catch(() => setParamConfig([]));
     fetchTimeline(GOLDEN_BATCH_ID).then(setGoldenTimeline).catch(() => setGoldenTimeline(null));
@@ -214,33 +157,9 @@ export default function ProcessMonitoring() {
     fetchTickIntervalSeconds().then((r) => setTickIntervalSeconds(r.tick_interval_seconds)).catch(() => {});
   }, []);
 
-  // Running batches list - fetched on mount; also refreshed by each telemetry
-  // poll below so status (e.g. a batch completing) updates in the selector.
-  useEffect(() => {
-    let cancelled = false;
-    setRunningBatchesLoading(true);
-    setRunningBatchesError(null);
-    fetchRunningBatches()
-      .then((data) => {
-        if (cancelled) return;
-        // Completed/Stopped batches belong in Batch Explorer, not this
-        // live-telemetry selector - matches this page's own stated scope
-        // (see the comment above NormalizedPoint).
-        const running = data.filter((b) => b.status === 'Running');
-        setRunningBatches(running);
-        const defaultId = pickDefaultBatchId(running, searchParams.get('batch'));
-        if (defaultId !== searchParams.get('batch')) setSelectedRunningBatchId(defaultId);
-      })
-      .catch((err) => {
-        if (!cancelled) setRunningBatchesError(err instanceof Error ? err.message : String(err));
-      })
-      .finally(() => {
-        if (!cancelled) setRunningBatchesLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // Running batches list is loaded on mount by useRunningBatchSelection; the
+  // telemetry poll below also refreshes status (e.g. a batch completing) so
+  // the selector stays up to date.
 
   // Poll live telemetry for the selected running batch. `accumulatedPoints`
   // lives in this closure (not state) and resets to [] whenever this effect
@@ -464,9 +383,15 @@ export default function ProcessMonitoring() {
 
   const handleStop = () => {
     if (!selectedRunningBatchId) return;
-    stopRunningBatch(selectedRunningBatchId).then((updated) => {
-      setRunningBatches((prev) => prev.map((b) => (b.running_batch_id === updated.running_batch_id ? updated : b)));
-    });
+    stopRunningBatch(selectedRunningBatchId)
+      .then((updated) => {
+        setRunningBatches((prev) => prev.map((b) => (b.running_batch_id === updated.running_batch_id ? updated : b)));
+      })
+      .catch((err) => {
+        // Surface the failure instead of letting it become an unhandled
+        // rejection that silently makes the Stop button look like it worked.
+        setRunningBatchesError(err instanceof Error ? err.message : String(err));
+      });
   };
 
   const handleToggleAiMode = () => {

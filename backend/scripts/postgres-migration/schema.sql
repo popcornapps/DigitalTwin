@@ -16,7 +16,7 @@
 
 BEGIN;
 
-CREATE TABLE batches (
+CREATE TABLE IF NOT EXISTS batches (
     batch_id                text PRIMARY KEY,
     plant                   text NOT NULL,
     is_golden_batch         boolean NOT NULL DEFAULT false,
@@ -30,10 +30,10 @@ CREATE TABLE batches (
     assay_pct               double precision NOT NULL
 );
 
-CREATE INDEX idx_batches_plant ON batches (plant);
-CREATE INDEX idx_batches_scenario ON batches (deviation_scenario) WHERE deviation_scenario IS NOT NULL AND deviation_scenario <> 'None';
+CREATE INDEX IF NOT EXISTS idx_batches_plant ON batches (plant);
+CREATE INDEX IF NOT EXISTS idx_batches_scenario ON batches (deviation_scenario) WHERE deviation_scenario IS NOT NULL AND deviation_scenario <> 'None';
 
-CREATE TABLE batch_timeseries (
+CREATE TABLE IF NOT EXISTS batch_timeseries (
     batch_id          text NOT NULL REFERENCES batches (batch_id) ON DELETE CASCADE,
     elapsed_minutes   integer NOT NULL CHECK (elapsed_minutes >= 0),
     temperature       double precision NOT NULL,
@@ -43,9 +43,9 @@ CREATE TABLE batch_timeseries (
     PRIMARY KEY (batch_id, elapsed_minutes)
 );
 
-CREATE INDEX idx_timeseries_elapsed ON batch_timeseries (elapsed_minutes);
+CREATE INDEX IF NOT EXISTS idx_timeseries_elapsed ON batch_timeseries (elapsed_minutes);
 
-CREATE TABLE parameters (
+CREATE TABLE IF NOT EXISTS parameters (
     parameter      text PRIMARY KEY,
     unit           text NOT NULL,
     golden_target  double precision NOT NULL,
@@ -53,7 +53,7 @@ CREATE TABLE parameters (
     upper_limit    double precision NOT NULL CHECK (upper_limit > lower_limit)
 );
 
-CREATE TABLE golden_envelope (
+CREATE TABLE IF NOT EXISTS golden_envelope (
     elapsed_minutes                 integer PRIMARY KEY CHECK (elapsed_minutes >= 0),
     temperature_lower_offset        double precision NOT NULL,
     temperature_upper_offset        double precision NOT NULL,
@@ -62,10 +62,30 @@ CREATE TABLE golden_envelope (
     flow_rate_lower_offset          double precision NOT NULL,
     flow_rate_upper_offset          double precision NOT NULL,
     agitator_rpm_lower_offset       double precision NOT NULL,
-    agitator_rpm_upper_offset       double precision NOT NULL
+    agitator_rpm_upper_offset       double precision NOT NULL,
+    -- 8 support-parameter offset columns (nullable: populated by
+    -- scripts/generate-golden-envelope/generate_golden_envelope_support.py
+    -- after the base rows exist). Canonical definition lives here; the script
+    -- keeps an idempotent ADD COLUMN IF NOT EXISTS as a safety net (SC15).
+    inlet_air_humidity_lower_offset           double precision,
+    inlet_air_humidity_upper_offset           double precision,
+    exhaust_air_temp_lower_offset             double precision,
+    exhaust_air_temp_upper_offset             double precision,
+    filter_differential_pressure_lower_offset double precision,
+    filter_differential_pressure_upper_offset double precision,
+    shaker_vibration_frequency_lower_offset   double precision,
+    shaker_vibration_frequency_upper_offset   double precision,
+    product_bed_temp_lower_offset             double precision,
+    product_bed_temp_upper_offset             double precision,
+    chamber_differential_pressure_lower_offset double precision,
+    chamber_differential_pressure_upper_offset double precision,
+    ahu_damper_position_lower_offset          double precision,
+    ahu_damper_position_upper_offset          double precision,
+    compressed_air_pressure_lower_offset      double precision,
+    compressed_air_pressure_upper_offset      double precision
 );
 
-CREATE TABLE training_dataset (
+CREATE TABLE IF NOT EXISTS training_dataset (
     batch_id                          text NOT NULL REFERENCES batches (batch_id) ON DELETE CASCADE,
     deviation_scenario                text,
     deviation_severity                text,
@@ -102,9 +122,9 @@ CREATE TABLE training_dataset (
     PRIMARY KEY (batch_id, elapsed_minutes)
 );
 
-CREATE INDEX idx_training_split ON training_dataset (split);
+CREATE INDEX IF NOT EXISTS idx_training_split ON training_dataset (split);
 
-CREATE TABLE batch_kpis (
+CREATE TABLE IF NOT EXISTS batch_kpis (
     batch_id                                            text PRIMARY KEY REFERENCES batches (batch_id) ON DELETE CASCADE,
     cycle_time_hrs                                      double precision NOT NULL,
     process_stability_pct                               double precision NOT NULL,
@@ -139,7 +159,7 @@ CREATE TABLE batch_kpis (
     predicted_total_energy_kwh                           double precision
 );
 
-CREATE TABLE synthetic_kpi_training_dataset (
+CREATE TABLE IF NOT EXISTS synthetic_kpi_training_dataset (
     batch_id                text NOT NULL,  -- SYN-#### namespace, deliberately NOT FK'd to batches
     scenario                text NOT NULL,
     split                    text NOT NULL CHECK (split IN ('train', 'test')),
@@ -177,6 +197,6 @@ CREATE TABLE synthetic_kpi_training_dataset (
     PRIMARY KEY (batch_id, elapsed_minutes)
 );
 
-CREATE INDEX idx_synth_split ON synthetic_kpi_training_dataset (split);
+CREATE INDEX IF NOT EXISTS idx_synth_split ON synthetic_kpi_training_dataset (split);
 
 COMMIT;

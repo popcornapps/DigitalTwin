@@ -250,6 +250,10 @@ def main():
             cur.execute('SELECT batch_id, batch_duration_minutes, deviation_scenario, deviation_severity FROM batches')
             batches = cur.fetchall()
 
+            # Last-known-good recovery copy before wiping (see generate_
+            # synthetic_kpi_data.py) - one backup, overwritten each run.
+            cur.execute('DROP TABLE IF EXISTS batch_support_timeseries_prev')
+            cur.execute('CREATE TABLE batch_support_timeseries_prev AS SELECT * FROM batch_support_timeseries')
             cur.execute('TRUNCATE TABLE batch_support_timeseries')
 
             total_rows = 0

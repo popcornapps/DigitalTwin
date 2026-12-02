@@ -1,6 +1,7 @@
 import asyncio
 import logging
 
+from app import session_store
 from app.live import config, deviation_agent, history_writer, kpi_prediction_agent, ml_bridge, service
 from app.live.alert_registry import alert_registry
 from app.live.registry import running_batch_registry
@@ -77,6 +78,13 @@ async def _run_tick() -> None:
         service.purge_old_alerts()
     except Exception:
         logging.exception('Failed to purge old alerts')
+    # Throttled sweep of expired login sessions (self-no-ops between its own
+    # interval, so this is cheap to call every tick) - keeps the sessions
+    # table bounded alongside delete-on-access in app.session_store.
+    try:
+        await asyncio.to_thread(session_store.maybe_sweep_expired)
+    except Exception:
+        logging.exception('Failed to sweep expired sessions')
     # Each pass runs after the previous one, in order - prediction needs
     # fresh telemetry, assessment needs the fresh prediction, and alerts
     # need the fresh assessment. Keeps registry.tick_all() itself free of

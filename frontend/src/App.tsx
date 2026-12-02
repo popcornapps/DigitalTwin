@@ -142,9 +142,9 @@ function Header({ onMenuClick }: { onMenuClick: () => void }) {
       <div className="flex items-center gap-3 sm:gap-6 shrink-0">
         <div className="hidden md:flex items-center bg-gray-50 border border-gray-200 rounded-md px-3 py-1.5 focus-within:ring-2 focus-within:ring-blue-500">
           <Search size={16} className="text-gray-400 mr-2 shrink-0" />
-          <input type="text" placeholder="Search..." className="bg-transparent border-none text-sm outline-none text-gray-700 placeholder-gray-400 w-32 lg:w-48" />
+          <input type="text" placeholder="Search..." aria-label="Search" className="bg-transparent border-none text-sm outline-none text-gray-700 placeholder-gray-400 w-32 lg:w-48" />
         </div>
-        <button className="text-gray-400 hover:text-gray-600 relative shrink-0">
+        <button className="text-gray-400 hover:text-gray-600 relative shrink-0" aria-label="Notifications">
           <Bell size={20} />
           <span className="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full border border-white"></span>
         </button>

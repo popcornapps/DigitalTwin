@@ -1,10 +1,17 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from app.auth import get_current_user
 from app.config import PARAMETER_LABELS
 from app.live.alert_registry import alert_registry
 from app.live.kpi_prediction_agent import KPI_LABELS
 from app.live.models import DeviationAlert
 from app.schemas.alert import DeviationAlertOut
+
+
+def _decider_identity(user: dict) -> str | None:
+    """Prefer email as the human-readable operator identity for the audit
+    trail; fall back to the stable Entra object id."""
+    return user.get('email') or user.get('oid')
 
 router = APIRouter(prefix='/api/alerts', tags=['alerts'])
 
@@ -47,6 +54,7 @@ def _to_out(alert: DeviationAlert) -> DeviationAlertOut:
         reasoning_source=alert.reasoning_source,
         human_decision=alert.human_decision,
         human_decision_at=alert.human_decision_at,
+        decided_by=alert.decided_by,
         source=alert.source,
     )
 
@@ -57,16 +65,16 @@ def list_alerts(status: str | None = None):
 
 
 @router.post('/{alert_id}/acknowledge', response_model=DeviationAlertOut)
-def acknowledge_alert(alert_id: str):
-    alert = alert_registry.acknowledge(alert_id)
+def acknowledge_alert(alert_id: str, user: dict = Depends(get_current_user)):
+    alert = alert_registry.acknowledge(alert_id, _decider_identity(user))
     if alert is None:
         raise HTTPException(status_code=404, detail=f"'{alert_id}' is not a known alert")
     return _to_out(alert)
 
 
 @router.post('/{alert_id}/reject', response_model=DeviationAlertOut)
-def reject_alert(alert_id: str):
-    alert = alert_registry.reject(alert_id)
+def reject_alert(alert_id: str, user: dict = Depends(get_current_user)):
+    alert = alert_registry.reject(alert_id, _decider_identity(user))
     if alert is None:
         raise HTTPException(status_code=404, detail=f"'{alert_id}' is not a known alert")
     return _to_out(alert)
