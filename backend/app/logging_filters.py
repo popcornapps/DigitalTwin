@@ -19,18 +19,20 @@ def suppress_sklearn_parallel_warning():
 
 
 class SuppressHighFrequencyAccessLogs(logging.Filter):
-    """Drops uvicorn access-log lines for the GET endpoints polled every 3s
-    by the live dashboard pages (KpiDeviationPrediction.tsx,
-    ProcessMonitoring.tsx), to control Log Analytics ingestion volume.
+    """Drops uvicorn access-log lines for the GET endpoints polled every few
+    seconds by the live dashboard pages (KpiDeviationPrediction.tsx,
+    ProcessMonitoring.tsx, ReviewDesk.tsx), to control Log Analytics ingestion
+    volume.
 
-    Scoped to GET only, so POST/DELETE requests on the same /api/live-batches
-    path (create/stop/delete a batch) still log normally - only the
-    repeated polling reads are silenced.
+    Scoped to GET only, so POST/DELETE requests on the same paths (create/
+    stop/delete a batch, acknowledge/reject an alert) still log normally -
+    only the repeated polling READS are silenced.
     """
 
     SUPPRESSED_PATH_PREFIXES = (
-        '/api/kpi-prediction/',  # KpiDeviationPrediction.tsx poll
-        '/api/live-batches',  # bare (KpiDeviationPrediction.tsx poll) + /{id}/telemetry (ProcessMonitoring.tsx poll)
+        '/api/kpi-prediction/',  # KpiDeviationPrediction.tsx poll (every 3s)
+        '/api/live-batches',  # bare (KpiDeviationPrediction.tsx poll) + /{id}/telemetry (ProcessMonitoring.tsx poll) + Settings.tsx (every 5s)
+        '/api/alerts',  # ReviewDesk.tsx poll (every 3s) - GET only; POST acknowledge/reject still log
     )
 
     def filter(self, record: logging.LogRecord) -> bool:

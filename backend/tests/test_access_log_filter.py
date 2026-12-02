@@ -1,6 +1,7 @@
 """Tests for app.main.SuppressHighFrequencyAccessLogs: asserts the filter
-drops exactly the 3 polled GET endpoints (and nothing else), and never
-drops non-GET requests on the same paths (create/stop/delete a batch).
+drops exactly the polled GET endpoints (and nothing else), and never
+drops non-GET requests on the same paths (create/stop/delete a batch,
+acknowledge/reject an alert).
 
 Plain unittest, matching test_scheduler.py - no test framework is installed
 in this project's requirements.txt.
@@ -40,6 +41,18 @@ class SuppressHighFrequencyAccessLogsTest(unittest.TestCase):
     def test_suppresses_live_batches_telemetry_poll(self):
         record = _access_log_record('GET', '/api/live-batches/RUN123/telemetry')
         self.assertFalse(self.filter.filter(record))
+
+    def test_suppresses_alerts_poll(self):
+        record = _access_log_record('GET', '/api/alerts')
+        self.assertFalse(self.filter.filter(record))
+
+    def test_suppresses_alerts_status_poll(self):
+        record = _access_log_record('GET', '/api/alerts?status=Open')
+        self.assertFalse(self.filter.filter(record))
+
+    def test_does_not_suppress_acknowledge_alert_post(self):
+        record = _access_log_record('POST', '/api/alerts/ALERT-0001/acknowledge')
+        self.assertTrue(self.filter.filter(record))
 
     def test_does_not_suppress_create_batch_post(self):
         record = _access_log_record('POST', '/api/live-batches')
