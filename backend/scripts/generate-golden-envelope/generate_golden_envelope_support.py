@@ -26,6 +26,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import psycopg2.extras
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BACKEND_ROOT))
@@ -86,7 +87,12 @@ def main():
     golden = support_ts[support_ts['batch_id'] == GOLDEN_BATCH_ID].set_index('elapsed_minutes')
     golden_max_t = int(golden.index.max())
 
-    normal_ids = batches.loc[batches['deviation_severity'].isin([None, 'None']), 'batch_id']
+    # Robust "is Normal" check, identical to generate_golden_envelope.py: a
+    # Normal batch's severity is either real NaN or the literal text 'None',
+    # so both are treated as Normal regardless of source.
+    normal_ids = batches.loc[
+        batches['deviation_severity'].isna() | (batches['deviation_severity'] == 'None'), 'batch_id'
+    ]
     normal_ids = normal_ids[normal_ids != GOLDEN_BATCH_ID].tolist()
     total_normal = len(normal_ids)
     print(f'Golden duration: {golden_max_t} min | Normal batches (excl. golden): {total_normal}')
@@ -144,6 +150,11 @@ def main():
     conn = get_connection()
     try:
         with conn.cursor() as cur:
+            # The canonical column definitions now live in the migration file
+            # scripts/postgres-migration/schema.sql (golden_envelope). These
+            # idempotent ADD COLUMN IF NOT EXISTS calls are kept only as a
+            # harmless safety net so this script still works if that migration
+            # hasn't been applied yet (SC15).
             for param in PARAM_COLUMNS:
                 cur.execute(
                     f'ALTER TABLE golden_envelope ADD COLUMN IF NOT EXISTS {param}_lower_offset double precision'
@@ -151,19 +162,32 @@ def main():
                 cur.execute(
                     f'ALTER TABLE golden_envelope ADD COLUMN IF NOT EXISTS {param}_upper_offset double precision'
                 )
+            # SC12: all identifiers interpolated below are trusted in-code
+            # constants (PARAM_COLUMNS), never request data - not an injection
+            # vector. Column/table names can't be bound as SQL parameters.
             set_clause = ', '.join(
                 f'{param}_lower_offset = %s, {param}_upper_offset = %s' for param in PARAM_COLUMNS
             )
+            # SC14: one batched write via execute_values instead of a per-row
+            # UPDATE inside iterrows (O(rows) round-trips). Builds all the
+            # per-minute rows, then updates them in a single statement by
+            # joining against a VALUES list on elapsed_minutes.
+            update_sql = (
+                'UPDATE golden_envelope AS g SET '
+                + ', '.join(f'{param}_lower_offset = v.{param}_lo, {param}_upper_offset = v.{param}_hi'
+                            for param in PARAM_COLUMNS)
+                + ' FROM (VALUES %s) AS v(elapsed_minutes, '
+                + ', '.join(f'{param}_lo, {param}_hi' for param in PARAM_COLUMNS)
+                + ') WHERE g.elapsed_minutes = v.elapsed_minutes'
+            )
+            rows = []
             for _, row in result.iterrows():
-                values = []
+                vals = [int(row['elapsed_minutes'])]
                 for param in PARAM_COLUMNS:
-                    values.append(float(row[f'{param}_lower_offset']))
-                    values.append(float(row[f'{param}_upper_offset']))
-                values.append(int(row['elapsed_minutes']))
-                cur.execute(
-                    f'UPDATE golden_envelope SET {set_clause} WHERE elapsed_minutes = %s',
-                    values,
-                )
+                    vals.append(float(row[f'{param}_lower_offset']))
+                    vals.append(float(row[f'{param}_upper_offset']))
+                rows.append(tuple(vals))
+            psycopg2.extras.execute_values(cur, update_sql, rows)
         conn.commit()
     except Exception:
         conn.rollback()

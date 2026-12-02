@@ -20,33 +20,14 @@ never calls Azure OpenAI at all; Agent LLM mode does, with the same
 fallback-on-any-failure guarantee as the parameter agent's reasoning layer.
 """
 import logging
-import os
-import threading
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import AzureChatOpenAI
 
 from app.live import ai_mode
+from app.live.azure_llm_client import StructuredAzureClientFactory
+from app.live.reasoning_common import URGENCY_LEVELS, build_langfuse_callbacks, validate_llm_output
 
 logger = logging.getLogger(__name__)
-
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
-
-_AZURE_ENDPOINT = os.environ.get('AZURE_OPENAI_ENDPOINT')
-_AZURE_API_KEY = os.environ.get('AZURE_OPENAI_API_KEY')
-_AZURE_DEPLOYMENT = os.environ.get('AZURE_OPENAI_DEPLOYMENT')
-_AZURE_API_VERSION = os.environ.get('AZURE_OPENAI_API_VERSION', '2024-08-01-preview')
-
-URGENCY_LEVELS = [
-    'Immediate Action Required',
-    'Action Recommended Soon',
-    'Monitor Closely',
-    'Informational Only',
-]
 
 _OUTPUT_FIELDS = ('kpi_summary', 'deviation_explanation', 'urgency', 'recommended_action', 'operational_impact')
 
@@ -65,61 +46,19 @@ _RECOMMENDATION_TEMPLATES = {
     'compressed_air_pressure': 'Check the plant compressed-air supply/compressor and pulse-cleaning valve pressure.',
 }
 
-_client = None
-_client_init_attempted = False
-# kpi_prediction_agent.predict_kpis fires up to 5 of these reasoning calls
-# concurrently (one per KPI) via ThreadPoolExecutor - guards the ONE-TIME
-# client construction below, not the actual per-call client.invoke(...)
-# request (those still run fully concurrently, unlocked, right after this
-# returns). Previously _client_init_attempted was set True before
-# construction finished, so a thread arriving mid-construction could read
-# "already attempted" and get back a still-None _client, silently falling
-# back to Static with no error logged - confirmed live: a 5-concurrent-call
-# run came back with only 1/5 as reasoning_source='llm'.
-_client_init_lock = threading.Lock()
+_client_factory = StructuredAzureClientFactory('KPI Prediction Agent')
 
 
 def _get_client():
-    """Lazy singleton - constructed on first real use, not at import time, so
-    a missing/broken Azure config doesn't crash the whole backend at startup.
-    Thread-safe double-checked locking: the fast path (no lock) only ever
-    sees _client_init_attempted=True once _client has its FINAL value
-    (success or genuine failure) - see the lock block below - so a
-    concurrent reader can never observe a half-initialized state."""
-    global _client, _client_init_attempted
-    if _client_init_attempted:
-        return _client
-    with _client_init_lock:
-        if _client_init_attempted:  # another thread finished while we waited for the lock
-            return _client
-        if not (_AZURE_ENDPOINT and _AZURE_API_KEY and _AZURE_DEPLOYMENT):
-            logger.warning(
-                'Azure OpenAI not configured (AZURE_OPENAI_ENDPOINT/API_KEY/DEPLOYMENT) - '
-                'the KPI Prediction Agent will use its deterministic fallback reasoning.'
-            )
-            _client_init_attempted = True
-            return None
-        try:
-            llm = AzureChatOpenAI(
-                azure_endpoint=_AZURE_ENDPOINT,
-                api_key=_AZURE_API_KEY,
-                api_version=_AZURE_API_VERSION,
-                azure_deployment=_AZURE_DEPLOYMENT,
-            )
-            # .invoke() on this returns a plain parsed dict (the schema isn't
-            # a Pydantic class), same shape json.loads used to produce before
-            # this module used LangChain. with_structured_output requires a
-            # top-level 'title' on a raw JSON schema (used as the underlying
-            # function name) - _RESPONSE_SCHEMA only carries that name nested
-            # under json_schema.name today, so it's added here rather than
-            # duplicating/restructuring the schema itself.
-            schema = {**_RESPONSE_SCHEMA['json_schema']['schema'], 'title': _RESPONSE_SCHEMA['json_schema']['name']}
-            _client = llm.with_structured_output(schema, method='json_schema', strict=True)
-        except Exception:
-            logger.exception('Failed to construct Azure OpenAI client - falling back to deterministic reasoning.')
-            _client = None
-        _client_init_attempted = True  # set LAST, only after _client has its final value
-        return _client
+    """Thin wrapper - see StructuredAzureClientFactory.get_client for the
+    actual lazy-singleton/thread-safety behavior (kpi_prediction_agent.
+    predict_kpis fires up to 5 of these reasoning calls concurrently, one
+    per KPI, via ThreadPoolExecutor - this guards the ONE-TIME client
+    construction below, not the actual per-call client.invoke() request,
+    which still runs fully concurrently, unlocked, right after this
+    returns), shared with app.live.llm_agent so there's exactly one
+    implementation of it."""
+    return _client_factory.get_client(_RESPONSE_SCHEMA)
 
 
 _RESPONSE_SCHEMA = {
@@ -426,31 +365,27 @@ def generate_kpi_reasoning(context: dict) -> dict:
     if client is None:
         return {**_fallback_reasoning(context), 'reasoning_source': 'static'}
 
-    try:
-        # Deterministic trace_id from the batch id - every reasoning call for
-        # the same running batch lands under one Langfuse trace instead of a
-        # flat, unrelated list. The trace ID itself must be a 32-char hex
-        # hash (Langfuse's required format, can't be arbitrary text), so the
-        # batch id is also set as the trace's name/metadata - that's what's
-        # actually human-readable in the dashboard's Traces list.
-        from langfuse import get_client
-        from langfuse.langchain import CallbackHandler
-        batch_id = context['running_batch_id']
-        trace_id = get_client().create_trace_id(seed=batch_id)
-        handler = CallbackHandler(trace_context={'trace_id': trace_id})
+    batch_id = context['running_batch_id']
 
+    # Langfuse tracing is best-effort and built in its OWN try/except: a
+    # tracing outage (bad key, Langfuse unreachable) must never be mistaken
+    # for an Azure failure and silently degrade real reasoning to the static
+    # fallback. If the handler can't be built, we invoke with no callbacks.
+    # Deterministic trace_id from the batch id groups every call for one batch
+    # under a single Langfuse trace; the ID must be a 32-char hex hash, so the
+    # batch id is also the trace's name/metadata for human-readable lookup.
+    callbacks = build_langfuse_callbacks(batch_id, logger)
+
+    try:
         parsed = client.invoke(
             [SystemMessage(content=_SYSTEM_PROMPT), HumanMessage(content=_build_user_prompt(context))],
             config={
-                'callbacks': [handler],
+                'callbacks': callbacks,
                 'run_name': f'kpi-reasoning-{batch_id}',
                 'metadata': {'running_batch_id': batch_id, 'kpi_key': context.get('kpi_label')},
             },
         )
-        if parsed.get('urgency') not in URGENCY_LEVELS:
-            raise ValueError(f"model returned an invalid urgency value: {parsed.get('urgency')!r}")
-        if any(field not in parsed for field in _OUTPUT_FIELDS):
-            raise ValueError(f'model response missing required fields: {parsed.keys()}')
+        validate_llm_output(parsed, _OUTPUT_FIELDS)
         return {**parsed, 'reasoning_source': 'llm'}
     except Exception:
         logger.exception('Azure OpenAI call failed for KPI reasoning; falling back to deterministic heuristic')

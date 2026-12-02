@@ -9,7 +9,7 @@
 
 BEGIN;
 
-CREATE TABLE training_dataset_12param (
+CREATE TABLE IF NOT EXISTS training_dataset_12param (
     batch_id                                    text NOT NULL REFERENCES batches (batch_id) ON DELETE CASCADE,
     deviation_scenario                          text,
     deviation_severity                          text,
@@ -116,6 +116,6 @@ CREATE TABLE training_dataset_12param (
     PRIMARY KEY (batch_id, elapsed_minutes)
 );
 
-CREATE INDEX idx_training_dataset_12param_split ON training_dataset_12param (split);
+CREATE INDEX IF NOT EXISTS idx_training_dataset_12param_split ON training_dataset_12param (split);
 
 COMMIT;

@@ -12,76 +12,28 @@ context dict handed to it, keeping it as decoupled as alert_registry.py
 already is.
 """
 import logging
-import os
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import AzureChatOpenAI
 
 from app.live import ai_mode
+from app.live.azure_llm_client import StructuredAzureClientFactory
+from app.live.reasoning_common import URGENCY_LEVELS, build_langfuse_callbacks, validate_llm_output
 
 logger = logging.getLogger(__name__)
-
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
-
-_AZURE_ENDPOINT = os.environ.get('AZURE_OPENAI_ENDPOINT')
-_AZURE_API_KEY = os.environ.get('AZURE_OPENAI_API_KEY')
-_AZURE_DEPLOYMENT = os.environ.get('AZURE_OPENAI_DEPLOYMENT')
-_AZURE_API_VERSION = os.environ.get('AZURE_OPENAI_API_VERSION', '2024-08-01-preview')
-
-URGENCY_LEVELS = [
-    'Immediate Action Required',
-    'Action Recommended Soon',
-    'Monitor Closely',
-    'Informational Only',
-]
 
 _OUTPUT_FIELDS = (
     'alert_summary', 'trigger_explanation', 'urgency',
     'likely_root_cause', 'recommended_action', 'operational_impact',
 )
 
-_client = None
-_client_init_attempted = False
+_client_factory = StructuredAzureClientFactory('Deviation Agent')
 
 
 def _get_client():
-    """Lazy singleton - constructed on first real use, not at import time, so
-    a missing/broken Azure config doesn't crash the whole backend at startup.
-    Returns a LangChain chat model already bound to this module's strict JSON
-    schema via with_structured_output - .invoke() on it returns a plain
-    parsed dict (the schema isn't a Pydantic class), same shape json.loads
-    used to produce before this module used LangChain."""
-    global _client, _client_init_attempted
-    if _client_init_attempted:
-        return _client
-    _client_init_attempted = True
-    if not (_AZURE_ENDPOINT and _AZURE_API_KEY and _AZURE_DEPLOYMENT):
-        logger.warning(
-            'Azure OpenAI not configured (AZURE_OPENAI_ENDPOINT/API_KEY/DEPLOYMENT) - '
-            'the Deviation Agent will use its deterministic fallback reasoning.'
-        )
-        return None
-    try:
-        llm = AzureChatOpenAI(
-            azure_endpoint=_AZURE_ENDPOINT,
-            api_key=_AZURE_API_KEY,
-            api_version=_AZURE_API_VERSION,
-            azure_deployment=_AZURE_DEPLOYMENT,
-        )
-        # with_structured_output requires a top-level 'title' on a raw JSON
-        # schema (used as the underlying function name) - _RESPONSE_SCHEMA
-        # only carries that name nested under json_schema.name today, so it's
-        # added here rather than duplicating/restructuring the schema itself.
-        schema = {**_RESPONSE_SCHEMA['json_schema']['schema'], 'title': _RESPONSE_SCHEMA['json_schema']['name']}
-        _client = llm.with_structured_output(schema, method='json_schema', strict=True)
-    except Exception:
-        logger.exception('Failed to construct Azure OpenAI client - falling back to deterministic reasoning.')
-        _client = None
-    return _client
+    """Thin wrapper - see StructuredAzureClientFactory.get_client for the
+    actual lazy-singleton/thread-safety behavior, shared with
+    app.live.kpi_llm_agent so there's exactly one implementation of it."""
+    return _client_factory.get_client(_RESPONSE_SCHEMA)
 
 
 _RESPONSE_SCHEMA = {
@@ -302,34 +254,30 @@ def generate_alert_reasoning(context: dict) -> dict:
     if client is None:
         return {**_fallback_reasoning(context), 'reasoning_source': 'static'}
 
+    batch_id = context['running_batch_id']
+
+    # Langfuse tracing is best-effort and built in its OWN try/except: a
+    # tracing outage (bad key, Langfuse unreachable) must never be mistaken
+    # for an Azure failure and silently degrade real reasoning to the static
+    # fallback. If the handler can't be built, we invoke with no callbacks.
+    # Deterministic trace_id from the batch id groups every call for one batch
+    # under a single Langfuse trace; the ID must be a 32-char hex hash, so the
+    # batch id is also the trace's name/metadata for human-readable lookup.
+    callbacks = build_langfuse_callbacks(batch_id, logger)
+
     try:
         # No explicit temperature - some Azure deployments (reasoning-tier
         # models in particular) reject any value other than the default (1)
         # and error out on the request entirely.
-        # Deterministic trace_id from the batch id - every reasoning call for
-        # the same running batch lands under one Langfuse trace instead of a
-        # flat, unrelated list. The trace ID itself must be a 32-char hex
-        # hash (Langfuse's required format, can't be arbitrary text), so the
-        # batch id is also set as the trace's name/metadata - that's what's
-        # actually human-readable in the dashboard's Traces list.
-        from langfuse import get_client
-        from langfuse.langchain import CallbackHandler
-        batch_id = context['running_batch_id']
-        trace_id = get_client().create_trace_id(seed=batch_id)
-        handler = CallbackHandler(trace_context={'trace_id': trace_id})
-
         parsed = client.invoke(
             [SystemMessage(content=_SYSTEM_PROMPT), HumanMessage(content=_build_user_prompt(context))],
             config={
-                'callbacks': [handler],
+                'callbacks': callbacks,
                 'run_name': f'deviation-reasoning-{batch_id}',
                 'metadata': {'running_batch_id': batch_id, 'parameter': context.get('parameter_label')},
             },
         )
-        if parsed.get('urgency') not in URGENCY_LEVELS:
-            raise ValueError(f"model returned an invalid urgency value: {parsed.get('urgency')!r}")
-        if any(field not in parsed for field in _OUTPUT_FIELDS):
-            raise ValueError(f'model response missing required fields: {parsed.keys()}')
+        validate_llm_output(parsed, _OUTPUT_FIELDS)
         return {**parsed, 'reasoning_source': 'llm'}
     except Exception:
         logger.exception('Azure OpenAI call failed for alert reasoning; falling back to deterministic heuristic')

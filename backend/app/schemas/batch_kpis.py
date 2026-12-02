@@ -29,10 +29,9 @@ class BatchKPIs(BaseModel):
     oee_pct: float
     total_energy_kwh: float
     sec_kwh_per_kg: float
-    # Traces which generation pass produced this row - see
-    # docs/batch-kpis-prediction-readiness-review.md for the full provenance
-    # breakdown of every field above (real/derived/semi-derived/synthetic).
-    generation_method_version: str
+    # (generation_method_version removed from this RESPONSE model - it's an
+    # internal data-pipeline provenance tag with no UI consumer; kept in the DB
+    # and used internally by data_service, just not leaked over the API.)
     # The ML KPI Prediction Agent's last-tick guess, captured at completion
     # time purely for comparison against the real values above (see
     # app.live.history_writer) - None for the 120 historical batches, which

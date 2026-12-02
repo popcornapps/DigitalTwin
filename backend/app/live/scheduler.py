@@ -1,6 +1,7 @@
 import asyncio
 import logging
 
+from app import session_store
 from app.live import config, deviation_agent, history_writer, kpi_prediction_agent, ml_bridge, service
 from app.live.alert_registry import alert_registry
 from app.live.registry import running_batch_registry
@@ -54,7 +55,10 @@ async def _run_tick() -> None:
     # every tick, not just after a completion, so a manually-Stopped
     # batch ages out on the same schedule as a naturally-Completed one.
     try:
-        service.prune_old_demo_batches(app_state)
+        # Blocking Postgres deletes under the hood - run off the event loop
+        # (same reasoning as the ml_bridge/predict_kpis offloads below), so
+        # pruning old batches doesn't freeze every other concurrent request.
+        await asyncio.to_thread(service.prune_old_demo_batches, app_state)
     except Exception:
         logging.exception('Failed to prune old demo batches')
     # Postgres-level retention: once a plant's calendar day is no longer
@@ -63,7 +67,7 @@ async def _run_tick() -> None:
     # batches still tracked in the in-memory registry and so stops
     # protecting a day the moment the process restarts.
     try:
-        service.enforce_past_day_batch_retention(app_state)
+        await asyncio.to_thread(service.enforce_past_day_batch_retention, app_state)
     except Exception:
         logging.exception('Failed to enforce past-day batch retention')
     # Separate, time-based sweep: alerts/recommendations/AI explanations
@@ -74,6 +78,13 @@ async def _run_tick() -> None:
         service.purge_old_alerts()
     except Exception:
         logging.exception('Failed to purge old alerts')
+    # Throttled sweep of expired login sessions (self-no-ops between its own
+    # interval, so this is cheap to call every tick) - keeps the sessions
+    # table bounded alongside delete-on-access in app.session_store.
+    try:
+        await asyncio.to_thread(session_store.maybe_sweep_expired)
+    except Exception:
+        logging.exception('Failed to sweep expired sessions')
     # Each pass runs after the previous one, in order - prediction needs
     # fresh telemetry, assessment needs the fresh prediction, and alerts
     # need the fresh assessment. Keeps registry.tick_all() itself free of
@@ -81,7 +92,9 @@ async def _run_tick() -> None:
     for batch in running_batch_registry.list_batches():
         if batch.status == 'Running':
             try:
-                ml_bridge.refresh_prediction(batch)
+                # Blocking, CPU-bound sklearn call (same reason predict_kpis
+                # below is offloaded) - must not run inline on the event loop.
+                await asyncio.to_thread(ml_bridge.refresh_prediction, batch)
                 deviation_agent.assess(batch)
                 for assessment in batch.latest_assessments:
                     await alert_registry.sync_from_assessment(batch, assessment)

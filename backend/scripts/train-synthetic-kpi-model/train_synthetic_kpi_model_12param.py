@@ -14,11 +14,14 @@ Entirely independent of the real parameter-prediction model/training
 pipeline: reads only its own Postgres table, writes only new
 models/synthetic_kpi_*_12param files - no CSV in, no CSV out.
 """
+import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import r2_score
@@ -43,9 +46,8 @@ FEATURE_COLUMNS = ['elapsed_minutes'] + [
 ]
 TARGET_COLUMNS = ['yield_pct_final', 'quality_score_pct_final', 'sec_kwh_per_kg_final', 'oee_pct_final', 'total_energy_kwh_final']
 WEIGHT_COLUMN = 'row_weight'
-PLANT = 'Hyderabad Plant'
-PRODUCT = 'Paracetamol 500mg'
-GENERATION_METHOD_VERSION = 'v7-12param-causal8-noisefloor'
+from app.config import PLANT, PRODUCT  # noqa: E402  (single source of truth - see SC19)
+from app.config import SYNTHETIC_KPI_GENERATION_METHOD_VERSION as GENERATION_METHOD_VERSION  # noqa: E402
 
 # Matches app/live/kpi_prediction_agent.py's NOMINAL_TOTAL_DURATION and
 # EARLY_BATCH_FRACTION/MID_BATCH_FRACTION exactly (ported, not imported, same
@@ -71,7 +73,7 @@ def load_dataset() -> pd.DataFrame:
         conn.close()
 
 
-def train():
+def train(args):
     df = load_dataset()
     train_df = df[df['split'] == 'train']
     test_df = df[df['split'] == 'test']
@@ -138,7 +140,20 @@ def train():
             **{col: round(float(r2_score(y_test[mask, i], y_pred[mask, i])), 4) for i, col in enumerate(TARGET_COLUMNS)},
         }
 
+    # Quality gate: don't overwrite the deployed model with a worse one. Uses
+    # the WEIGHTED mean R2 (the learnable-signal view this model is trained
+    # against). Overridable via env; --force bypasses for experiments.
+    MIN_MEAN_TEST_R2 = float(os.environ.get('MIN_MEAN_TEST_R2', '0.70'))
+    mean_test_r2 = float(np.mean(list(metrics_weighted.values())))
+    print(f'\nMean weighted test R2 = {mean_test_r2:.4f} (gate: >= {MIN_MEAN_TEST_R2})')
+    if mean_test_r2 < MIN_MEAN_TEST_R2 and not args.force:
+        sys.exit(f'ABORTED: mean weighted test R2 {mean_test_r2:.4f} is below the {MIN_MEAN_TEST_R2} gate - '
+                 'model NOT saved. Re-run with --force to override.')
+
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    # Keep the previous model as a .bak so a regression is recoverable.
+    if OUT_MODEL.exists():
+        OUT_MODEL.replace(OUT_MODEL.with_suffix('.joblib.bak'))
     joblib.dump(model, OUT_MODEL)
 
     out_manifest = {
@@ -180,4 +195,7 @@ def train():
 
 
 if __name__ == '__main__':
-    train()
+    parser = argparse.ArgumentParser(description='Train the 12-parameter synthetic-KPI model.')
+    parser.add_argument('--force', action='store_true',
+                        help='Save the model even if mean test R2 is below the quality gate.')
+    train(parser.parse_args())

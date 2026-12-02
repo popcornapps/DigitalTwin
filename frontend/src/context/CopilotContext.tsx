@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { streamCopilotMessage, ApiError, StreamAbortedError } from '../lib/api';
 
 // Lives above the router (see App.tsx) so switching tabs/pages - which
 // unmounts and remounts the AiCopilot page component - doesn't lose the chat.
@@ -48,6 +49,15 @@ interface CopilotContextType {
   conversationId: string | null;
   setConversationId: (val: string | null) => void;
   startNewChat: () => void;
+  // Streaming now lives in the PROVIDER (not the AiCopilot page component), so
+  // a request keeps running - and its answer keeps streaming into `messages` -
+  // even after the user navigates away from the Copilot tab (which unmounts
+  // the page). Coming back shows the completed/in-progress answer instead of a
+  // "Stopped." bubble from an unmount-triggered abort.
+  isSending: boolean;
+  streamingStarted: boolean;
+  sendMessage: (text: string, persona: string) => void;
+  stopStreaming: () => void;
   // Where the chat was scrolled to - a plain ref (not state) since this is
   // never rendered, only read/written on mount and on scroll. Lives here,
   // not in the AiCopilot page component, for the same reason messages does:
@@ -61,7 +71,85 @@ const CopilotContext = createContext<CopilotContextType | undefined>(undefined);
 export function CopilotProvider({ children }: { children: React.ReactNode }) {
   const [messages, setMessages] = useState<ChatMessage[]>(loadStoredMessages);
   const [conversationId, setConversationId] = useState<string | null>(loadStoredConversationId);
+  const [isSending, setIsSending] = useState(false);
+  const [streamingStarted, setStreamingStarted] = useState(false);
   const scrollPositionRef = useRef(0);
+
+  // Latest committed messages + conversationId, so sendMessage (which outlives
+  // the render it was created in while a request runs) always builds history
+  // and tags the conversation off the current values, not a stale closure.
+  const messagesRef = useRef(messages);
+  const conversationIdRef = useRef(conversationId);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
+  useEffect(() => { conversationIdRef.current = conversationId; }, [conversationId]);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const isSendingRef = useRef(false);
+
+  const stopStreaming = () => abortRef.current?.abort();
+
+  const sendMessage = (text: string, persona: string) => {
+    if (isSendingRef.current) return;
+
+    // History of the conversation SO FAR (not including the message being sent
+    // now) - sent explicitly because it outlives the backend's own 1-hour
+    // memory; only the last few turns are actually used server-side.
+    const historyForRequest = messagesRef.current.map(m => ({
+      role: m.sender === 'user' ? ('user' as const) : ('assistant' as const),
+      content: m.text,
+    }));
+
+    setMessages(prev => [...prev, { sender: 'user', text }]);
+    isSendingRef.current = true;
+    setIsSending(true);
+    setStreamingStarted(false);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    let hasStartedMessage = false;
+
+    streamCopilotMessage(text, conversationIdRef.current, persona, historyForRequest, {
+      onConversationId: setConversationId,
+      onChunk: (piece) => {
+        if (!hasStartedMessage) {
+          hasStartedMessage = true;
+          setStreamingStarted(true);
+          setMessages(prev => [...prev, { sender: 'ai', text: piece }]);
+        } else {
+          setMessages(prev => {
+            const next = [...prev];
+            const last = next[next.length - 1];
+            next[next.length - 1] = { ...last, text: last.text + piece };
+            return next;
+          });
+        }
+      },
+    }, controller.signal)
+      .then(() => {
+        if (!hasStartedMessage) {
+          setMessages(prev => [...prev, { sender: 'ai', text: 'The AI Copilot is temporarily unavailable. Please try again shortly.' }]);
+        }
+      })
+      .catch((err) => {
+        if (err instanceof StreamAbortedError) {
+          // Stop pressed, New Chat, or a stall timeout - keep whatever streamed
+          // so far; only add a note if nothing had started (empty bubble) or it
+          // timed out.
+          if (err.reason === 'timeout') {
+            setMessages(prev => [...prev, { sender: 'ai', text: err.message }]);
+          } else if (!hasStartedMessage) {
+            setMessages(prev => [...prev, { sender: 'ai', text: 'Stopped.' }]);
+          }
+        } else {
+          const detail = err instanceof ApiError ? err.message : 'Something went wrong reaching the AI Copilot.';
+          setMessages(prev => [...prev, { sender: 'ai', text: detail }]);
+        }
+      })
+      .finally(() => {
+        abortRef.current = null;
+        isSendingRef.current = false;
+        setIsSending(false);
+      });
+  };
 
   useEffect(() => {
     try {
@@ -90,6 +178,9 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
   // /api/copilot/chat call that's sent with no conversation_id, exactly the
   // same first-message path as this app already uses today.
   const startNewChat = () => {
+    // Stop any in-flight stream first, so it can't keep writing into the
+    // conversation we're about to clear.
+    stopStreaming();
     setMessages([WELCOME_MESSAGE]);
     setConversationId(null);
     scrollPositionRef.current = 0;
@@ -97,7 +188,10 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <CopilotContext.Provider
-      value={{ messages, setMessages, conversationId, setConversationId, startNewChat, scrollPositionRef }}
+      value={{
+        messages, setMessages, conversationId, setConversationId, startNewChat,
+        isSending, streamingStarted, sendMessage, stopStreaming, scrollPositionRef,
+      }}
     >
       {children}
     </CopilotContext.Provider>

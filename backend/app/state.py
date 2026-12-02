@@ -1,6 +1,5 @@
 import json
 
-import joblib
 import pandas as pd
 
 from app import config
@@ -25,7 +24,7 @@ class AppState:
         self.manifest = json.loads(config.MANIFEST_PATH.read_text())
         self.feature_columns = self.manifest['feature_columns']
         self.target_columns = self.manifest['target_columns']
-        self.model = joblib.load(config.MODEL_PATH)
+        self.model = config.load_model(config.MODEL_PATH)
 
         # Table 2 of the incremental Postgres cutover (see
         # scripts/postgres-migration/) - was pd.read_csv(config.BATCHES_CSV).

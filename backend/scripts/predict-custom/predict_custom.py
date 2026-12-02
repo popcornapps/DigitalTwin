@@ -1,3 +1,11 @@
+"""Standalone CLI for a one-off 30-min-ahead prediction from hand-entered
+feature values (temperature/pressure/flow/rpm windows), for manual spot-checks.
+Not imported or used by the app. NOTE: loads the DEPRECATED 4-parameter model
+(the live app uses the 12-parameter model - see app/config.py); kept as a dev
+scratch tool only.
+
+Run: python predict_custom.py --temperature 65 --flow 48 ... (see --help).
+"""
 import argparse
 import json
 from pathlib import Path
@@ -13,6 +21,8 @@ MODEL_DIR = REPO_ROOT / 'models'
 manifest = json.loads((MODEL_DIR / 'paracetamol_random_forest_manifest.json').read_text())
 FEATURE_COLUMNS = manifest['feature_columns']
 TARGET_COLUMNS = manifest['target_columns']
+# joblib.load deserializes via pickle (executes code on load) - trusted,
+# repo-produced local artifact only (SC13).
 model = joblib.load(MODEL_DIR / 'paracetamol_random_forest.joblib')
 
 PARAMS = {

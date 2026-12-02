@@ -13,7 +13,7 @@
 
 BEGIN;
 
-CREATE TABLE alerts (
+CREATE TABLE IF NOT EXISTS alerts (
     alert_id                              text PRIMARY KEY,
     running_batch_id                      text NOT NULL,  -- no FK: running batches are in-memory/ephemeral by design
     plant                                 text NOT NULL,
@@ -51,16 +51,23 @@ CREATE TABLE alerts (
     reasoning_source                      text CHECK (reasoning_source IN ('static', 'llm') OR reasoning_source IS NULL),
     human_decision                        text CHECK (human_decision IN ('Acknowledged', 'Rejected') OR human_decision IS NULL),
     human_decision_at                     timestamptz,
+    decided_by                            text,  -- operator identity for the audit trail (also added via lazy ALTER in alert_registry._ensure_columns)
     -- Internal cache key for the LLM re-reasoning skip check (trigger_type,
     -- severity, top root-cause candidate) - never serialized to the API,
     -- but must persist across restarts for that check to work correctly.
     reasoning_fingerprint                 jsonb
 );
 
-CREATE INDEX idx_alerts_running_batch ON alerts (running_batch_id);
-CREATE INDEX idx_alerts_status ON alerts (status);
-CREATE INDEX idx_alerts_created_at ON alerts (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_alerts_running_batch ON alerts (running_batch_id);
+CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts (status);
+CREATE INDEX IF NOT EXISTS idx_alerts_created_at ON alerts (created_at DESC);
 -- Matches _find_open's exact lookup pattern (one open alert per batch+parameter).
-CREATE INDEX idx_alerts_open_lookup ON alerts (running_batch_id, parameter, status);
+CREATE INDEX IF NOT EXISTS idx_alerts_open_lookup ON alerts (running_batch_id, parameter, status);
+-- Hard guarantee of AT MOST ONE 'Open' alert per (running_batch_id, parameter):
+-- enforces at the DB level what _find_open assumes, closing the create/update
+-- race window (find_open -> await LLM -> insert) against duplicate open rows.
+-- Partial so Resolved history is unaffected. AlertRegistry._insert tolerates
+-- the conflict (the concurrent writer's open row wins; next tick updates it).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_alerts_one_open ON alerts (running_batch_id, parameter) WHERE status = 'Open';
 
 COMMIT;

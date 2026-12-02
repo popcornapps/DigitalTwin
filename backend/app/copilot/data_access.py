@@ -94,8 +94,20 @@ def _resolve_plant(plant: str | None) -> str | None:
     if not plant:
         return plant
     needle = plant.strip().lower()
-    for known in live_config.PLANTS:
-        if needle in known.lower() or known.lower() in needle:
+    # One-directional containment only: the model's (shorter) guess must appear
+    # INSIDE a known plant name - e.g. "hyderabad" -> "Hyderabad Plant". The old
+    # code also matched when a known name appeared inside the needle, which let
+    # an overly-long/loose string mis-resolve to the wrong plant. Prefer an
+    # exact (case-insensitive) match, then a prefix, then containment.
+    lowered = [(known, known.lower()) for known in live_config.PLANTS]
+    for known, kl in lowered:
+        if needle == kl:
+            return known
+    for known, kl in lowered:
+        if kl.startswith(needle):
+            return known
+    for known, kl in lowered:
+        if needle in kl:
             return known
     return plant
 
@@ -197,7 +209,11 @@ def get_recent_telemetry(running_batch_id: str, minutes: int = RECENT_TELEMETRY_
     not the caller's, so trimming/summarizing more aggressively later is a
     one-file change."""
     history = live_service.get_telemetry_history(running_batch_id)
-    recent = history[-minutes:] if history else []
+    # minutes <= 0 must mean "no window" - history[-0:] is Python slicing's
+    # own special case where -0 == 0, which returns the FULL list, not an
+    # empty one, so 0 has to be handled explicitly rather than falling
+    # through to the slice.
+    recent = history[-minutes:] if history and minutes > 0 else []
     return [
         {
             'elapsed_minutes': r.elapsed_minutes,

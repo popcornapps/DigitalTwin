@@ -100,15 +100,47 @@ TRUNCATE_ORDER = [
     'synthetic_kpi_training_dataset', 'golden_envelope', 'parameters',
 ]
 
+# Not touched by this script, but each has an ON DELETE CASCADE foreign key
+# into one of the tables above - TRUNCATE ... CASCADE empties these too as a
+# side effect, and this script never reloads them. Listed here purely so the
+# confirmation prompt below can warn about it before it happens, since the
+# second one is the training data behind the model actually running in
+# production today.
+CASCADE_SIDE_EFFECT_TABLES = ['batch_support_timeseries', 'training_dataset_12param']
+
 
 def main() -> None:
     if not DATABASE_URL:
         sys.exit('DATABASE_URL not set - add it to backend/.env first.')
 
+    print('This will TRUNCATE and reload:')
+    for table in TRUNCATE_ORDER:
+        print(f'  - {table}')
+    print('These are emptied by foreign-key CASCADE but SNAPSHOTTED and RESTORED automatically (data preserved):')
+    for table in CASCADE_SIDE_EFFECT_TABLES:
+        print(f'  - {table}')
+    if input('Type "yes" to proceed: ').strip().lower() != 'yes':
+        sys.exit('Aborted - nothing was changed.')
+
     conn = psycopg2.connect(DATABASE_URL)
     try:
         with conn:
             with conn.cursor() as cur:
+                # Snapshot the CASCADE side-effect tables FIRST, inside this
+                # same transaction, so the historical re-import no longer
+                # silently wipes the live model's 12-param training data and
+                # support timeseries. TRUNCATE ... CASCADE still empties them
+                # (Postgres requires CASCADE to truncate a referenced table),
+                # but we restore them from these temp snapshots after the
+                # parents reload with the same batch_ids - so their FKs stay
+                # valid and the data survives. If a restore ever FK-fails
+                # (parents changed), the whole transaction rolls back and the
+                # DB is left untouched - never a silent partial wipe.
+                for table in CASCADE_SIDE_EFFECT_TABLES:
+                    cur.execute(f'CREATE TEMP TABLE _backup_{table} ON COMMIT DROP AS SELECT * FROM {table};')
+                    cur.execute(f'SELECT COUNT(*) FROM _backup_{table};')
+                    print(f'Backed up {table:35s} {cur.fetchone()[0]:>8,} rows (will be restored after reload)')
+
                 for table in TRUNCATE_ORDER:
                     cur.execute(f'TRUNCATE TABLE {table} CASCADE;')
 
@@ -124,6 +156,13 @@ def main() -> None:
                     cur.execute(f'SELECT COUNT(*) FROM {table};')
                     count = cur.fetchone()[0]
                     print(f'{table:35s} <- {csv_name:40s} {count:>8,} rows')
+
+                # Restore the CASCADE side-effect tables from their snapshots,
+                # now that the parents they reference have been reloaded.
+                for table in CASCADE_SIDE_EFFECT_TABLES:
+                    cur.execute(f'INSERT INTO {table} SELECT * FROM _backup_{table};')
+                    cur.execute(f'SELECT COUNT(*) FROM {table};')
+                    print(f'{table:35s} <- (restored from snapshot){"":15s} {cur.fetchone()[0]:>8,} rows')
         print('\nImport committed successfully.')
     except Exception:
         conn.rollback()

@@ -1,19 +1,42 @@
+import os
 from datetime import datetime, timedelta, date
 from pathlib import Path
+
+import joblib
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = BACKEND_ROOT / 'data'
 MODEL_DIR = BACKEND_ROOT / 'models'
 
-# Points at the 12-parameter model (scripts/train-model/train_random_forest_12param.py) -
-# the original 4-parameter paracetamol_random_forest.joblib/manifest stay on
-# disk, just unreferenced, so this is a reversible cutover, not a deletion.
+# AUTHORITATIVE: the 12-parameter model is the single source of truth for the
+# deviation model (scripts/train-model/train_random_forest_12param.py). The
+# original 4-parameter paracetamol_random_forest.joblib/manifest are DEPRECATED
+# and unused - nothing in the live app references them. Do not add new 4-param
+# code paths; retrain/extend only the 12-param pipeline.
 MODEL_PATH = MODEL_DIR / 'paracetamol_random_forest_12param.joblib'
 MANIFEST_PATH = MODEL_DIR / 'paracetamol_random_forest_12param_manifest.json'
 # Postgres table AppState.load() reads for test_batch_ids (see app/state.py) -
 # the 12-param counterpart of the old training_dataset table, same train/val/
 # test split per batch.
 TRAINING_DATASET_TABLE_NAME = 'training_dataset_12param'
+
+# Single source of truth for the synthetic-KPI data generation revision tag,
+# imported by BOTH the generator (scripts/generate-synthetic-kpi-data) and the
+# trainer (scripts/train-synthetic-kpi-model), so the model manifest's recorded
+# provenance can never drift from the data that actually produced it (it used
+# to be hand-copied in both scripts and had already gone stale in one place).
+SYNTHETIC_KPI_GENERATION_METHOD_VERSION = 'v7-12param-causal8-noisefloor'
+
+# Single default for the Azure OpenAI API version, imported by both LLM clients
+# (app.live.azure_llm_client and app.copilot.llm_agent) so the two can't drift
+# to different hardcoded defaults. Overridden at runtime by AZURE_OPENAI_API_VERSION.
+AZURE_OPENAI_API_VERSION_DEFAULT = '2024-08-01-preview'
+
+# Single source of truth for the (currently single) plant/product identity,
+# imported by the offline generator + trainer scripts instead of each
+# hardcoding the strings. PLANT mirrors app.live.config.PLANTS[0].
+PLANT = 'Hyderabad Plant'
+PRODUCT = 'Paracetamol 500mg'
 BATCHES_CSV = DATA_DIR / 'paracetamol_batches.csv'
 TIMESERIES_CSV = DATA_DIR / 'paracetamol_batch_timeseries.csv'
 TRAINING_DATASET_CSV = DATA_DIR / 'paracetamol_training_dataset.csv'
@@ -37,7 +60,15 @@ DRYING_WINDOW_END_BUFFER_MINUTES = 40
 
 WARNING_MARGIN_FRACTION = 0.15
 
-CORS_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173']
+# Allowed browser origins for credentialed CORS. Read from the CORS_ORIGINS
+# env var (comma-separated) so a staging/prod origin can be added without a
+# code change; defaults to the local Vite dev URLs. NEVER set this to '*' -
+# allow_credentials=True + wildcard is an invalid, unsafe combination.
+CORS_ORIGINS = [
+    o.strip() for o in os.environ.get(
+        'CORS_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173'
+    ).split(',') if o.strip()
+]
 
 # Left as the original 3 deliberately - which parameters count toward
 # "in-spec drying" stability scoring (history_writer.py/generate_batch_kpis.py)
@@ -104,6 +135,28 @@ PLANT_PERIOD_GROUP_BY_VALUES = ('shift', 'day', 'month')
 # batch_start_datetime itself stays stored as real UTC (a timestamptz
 # column), only the bucketing conversion happens at read time.
 PLANT_TIMEZONE_UTC_OFFSET_MINUTES = 330
+
+
+def load_model(path):
+    """Loads a trained RandomForest (app.state's live model, app.live.
+    kpi_prediction_agent's own) and pins it to a single thread.
+
+    Both were trained with n_jobs=-1 (tuned for build-time parallelism), but
+    this container has far fewer cores available at inference time. The
+    exact mechanism by which that oversubscription produces scikit-learn's
+    own internal `sklearn.utils.parallel` UserWarning isn't fully pinned
+    down - reading the installed sklearn source and reproducing locally
+    didn't confirm the warning is actually n_jobs-dependent - but n_jobs=1 is
+    kept regardless because it measurably speeds up prediction here (no
+    thread-pool dispatch overhead for a single-row predict), and
+    app.logging_filters.suppress_sklearn_parallel_warning() is what actually
+    guarantees the warning stops flooding Log Analytics, independent of this.
+    set_params() is used instead of a raw `model.n_jobs = 1` attribute write
+    so the value is validated the way scikit-learn's own API expects.
+    """
+    model = joblib.load(path)
+    model.set_params(n_jobs=1)
+    return model
 
 
 def plant_local_date(moment: datetime) -> date:

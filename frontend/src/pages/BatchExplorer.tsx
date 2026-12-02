@@ -115,6 +115,17 @@ export default function BatchExplorer() {
     setActiveKPIId(null);
   };
 
+  // Escape closes whichever batch modal is open (keyboard dismissal).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (activeRunningBatchId) setActiveRunningBatchId(null);
+      else if (activeBatchId) closeBatchModal();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [activeBatchId, activeRunningBatchId]);
+
   // Once a live batch is persisted (history_batch_id set), its real data now
   // lives in the 'historical' row sharing that same batch_id - the live-
   // registry copy would just be a blank duplicate (RunningBatchSummary never
@@ -351,7 +362,7 @@ export default function BatchExplorer() {
 
       {activeBatch && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white/70 backdrop-blur-[2px]" onClick={closeBatchModal}>
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full max-w-2xl flex flex-col max-h-full overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl border border-gray-200 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full max-w-2xl flex flex-col max-h-full overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5" onClick={(e) => e.stopPropagation()}>
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 shrink-0">
               <div>
                 <h2 className="text-sm font-bold text-gray-800 uppercase tracking-widest flex items-center gap-2">
@@ -505,7 +516,7 @@ export default function BatchExplorer() {
           rather than trying to recreate that view here. */}
       {activeRunningBatch && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white/70 backdrop-blur-[2px]" onClick={() => setActiveRunningBatchId(null)}>
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full max-w-md flex flex-col max-h-full overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl border border-gray-200 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full max-w-md flex flex-col max-h-full overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5" onClick={(e) => e.stopPropagation()}>
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 shrink-0">
               <div>
                 <h2 className="text-sm font-bold text-gray-800 uppercase tracking-widest flex items-center gap-2">

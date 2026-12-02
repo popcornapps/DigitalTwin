@@ -1,3 +1,7 @@
+"""Trains the DEPRECATED 4-parameter RandomForest deviation model. The live app
+uses the 12-parameter model (train_random_forest_12param.py); this is kept for
+reference only. Run directly; needs DATABASE_URL + the training dataset.
+"""
 import json
 import time
 from pathlib import Path

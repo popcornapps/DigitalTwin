@@ -17,7 +17,7 @@
 
 BEGIN;
 
-CREATE TABLE batch_support_timeseries (
+CREATE TABLE IF NOT EXISTS batch_support_timeseries (
     batch_id                            text NOT NULL REFERENCES batches (batch_id) ON DELETE CASCADE,
     elapsed_minutes                      integer NOT NULL CHECK (elapsed_minutes >= 0),
     inlet_air_humidity_pct               double precision NOT NULL,
@@ -31,6 +31,6 @@ CREATE TABLE batch_support_timeseries (
     PRIMARY KEY (batch_id, elapsed_minutes)
 );
 
-CREATE INDEX idx_support_timeseries_elapsed ON batch_support_timeseries (elapsed_minutes);
+CREATE INDEX IF NOT EXISTS idx_support_timeseries_elapsed ON batch_support_timeseries (elapsed_minutes);
 
 COMMIT;

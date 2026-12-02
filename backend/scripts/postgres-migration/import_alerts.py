@@ -43,6 +43,23 @@ def main() -> None:
 
     conn = psycopg2.connect(DATABASE_URL)
     try:
+        with conn.cursor() as cur:
+            cur.execute('SELECT COUNT(*) FROM alerts;')
+            existing_count = cur.fetchone()[0]
+
+        if existing_count > 0:
+            print(
+                f'WARNING: the alerts table already has {existing_count} row(s). This script is meant to run '
+                'ONCE, before alert_registry.py switches over to Postgres (see this file\'s own docstring) - '
+                'running it now will PERMANENTLY DELETE those existing alerts (including any human '
+                f'acknowledge/reject decisions) and replace them with whatever is in {STORE_PATH.name}.'
+            )
+        else:
+            print('alerts table is empty - this looks like the intended one-time backfill.')
+        print(f'This will TRUNCATE the alerts table and reload {len(alerts)} alert(s) from {STORE_PATH.name}.')
+        if input('Type "yes" to proceed: ').strip().lower() != 'yes':
+            sys.exit('Aborted - nothing was changed.')
+
         with conn:
             with conn.cursor() as cur:
                 cur.execute('TRUNCATE TABLE alerts;')

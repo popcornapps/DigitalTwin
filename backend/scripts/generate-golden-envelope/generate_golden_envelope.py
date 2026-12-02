@@ -64,7 +64,14 @@ def main():
     golden = ts[ts['batch_id'] == 'PAR-GOLDEN'].set_index('elapsed_minutes')
     golden_max_t = int(golden.index.max())
 
-    normal_ids = batches.loc[batches['deviation_severity'].isna(), 'batch_id']
+    # Robust "is Normal" check, identical to generate_golden_envelope_support.py:
+    # a Normal batch's severity is either real NaN (CSV read) or the literal
+    # text 'None' (Postgres), so both must be treated as Normal regardless of
+    # source - otherwise the two scripts compute envelopes over different batch
+    # sets.
+    normal_ids = batches.loc[
+        batches['deviation_severity'].isna() | (batches['deviation_severity'] == 'None'), 'batch_id'
+    ]
     normal_ids = normal_ids[normal_ids != 'PAR-GOLDEN'].tolist()
     total_normal = len(normal_ids)
     print(f'Golden duration: {golden_max_t} min | Normal batches (excl. golden): {total_normal}')

@@ -1,5 +1,4 @@
-import { streamCopilotMessage, ApiError } from '../lib/api';
-import { Send, Bot, User, Cpu, Loader2, MessageSquarePlus } from 'lucide-react';
+import { Send, Bot, User, Cpu, Loader2, MessageSquarePlus, Square } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useFilter } from '../context/FilterContext';
 import { useCopilot } from '../context/CopilotContext';
@@ -7,18 +6,16 @@ import { renderChatText } from '../lib/renderChatText';
 
 export default function AiCopilot() {
   const [inputVal, setInputVal] = useState('');
-  const [isSending, setIsSending] = useState(false);
-  // Distinct from isSending: true only once the AI's message bubble has
-  // actually started growing with streamed text - lets the "generating..."
-  // placeholder disappear the moment real content starts arriving, instead
-  // of sitting there (redundantly, next to the now-visible growing answer)
-  // for the whole rest of the stream.
-  const [streamingStarted, setStreamingStarted] = useState(false);
   const { selectedPersona } = useFilter();
-  // Lifted above the router (see CopilotContext) so switching tabs and
-  // coming back doesn't lose the conversation - it only resets when the
-  // user clicks "New Chat" below.
-  const { messages, setMessages, conversationId, setConversationId, startNewChat, scrollPositionRef } = useCopilot();
+  // Chat state AND the in-flight request live in the provider (above the
+  // router), so a running request keeps streaming even after navigating away
+  // from this tab. `streamingStarted` is distinct from `isSending`: true only
+  // once the AI's bubble has actually started growing, so the "generating..."
+  // placeholder disappears the moment real content arrives.
+  const {
+    messages, startNewChat, scrollPositionRef,
+    isSending, streamingStarted, sendMessage, stopStreaming,
+  } = useCopilot();
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -29,6 +26,14 @@ export default function AiCopilot() {
   // Tracks the previous isSending value so the focus effect below can tell
   // "a request just finished" (true -> false) apart from every other render.
   const wasSendingRef = useRef(false);
+
+  // NOTE: deliberately NO abort-on-unmount - leaving this page must NOT cancel
+  // an in-flight request; it keeps running in the provider and the answer is
+  // there when the user returns.
+
+  const handleStop = () => stopStreaming();
+  // startNewChat already stops any in-flight stream (see CopilotContext).
+  const handleNewChat = () => startNewChat();
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -71,55 +76,13 @@ export default function AiCopilot() {
     scrollPositionRef.current = e.currentTarget.scrollTop;
   };
 
-  const handleSend = async () => {
+  const handleSend = () => {
     const text = inputVal.trim();
     if (!text || isSending) return;
-
-    // Captured from state BEFORE this new message is appended below - the
-    // history of the conversation SO FAR, not including what's being sent
-    // right now. Sent explicitly on every request since it's what survives
-    // beyond the backend's own 1-hour-inactivity memory (see lib/api.ts) -
-    // only the last 5 are ever actually used either way.
-    const historyForRequest = messages.map(m => ({
-      role: m.sender === 'user' ? ('user' as const) : ('assistant' as const),
-      content: m.text,
-    }));
-
-    setMessages(prev => [...prev, { sender: 'user', text }]);
     setInputVal('');
-    setIsSending(true);
-    setStreamingStarted(false);
-    let hasStartedMessage = false;
-    try {
-      await streamCopilotMessage(text, conversationId, selectedPersona, historyForRequest, {
-        onConversationId: setConversationId,
-        onChunk: (piece) => {
-          if (!hasStartedMessage) {
-            hasStartedMessage = true;
-            setStreamingStarted(true);
-            setMessages(prev => [...prev, { sender: 'ai', text: piece }]);
-          } else {
-            setMessages(prev => {
-              const next = [...prev];
-              const last = next[next.length - 1];
-              next[next.length - 1] = { ...last, text: last.text + piece };
-              return next;
-            });
-          }
-        },
-      });
-      if (!hasStartedMessage) {
-        // The stream completed without ever yielding a piece - shouldn't
-        // normally happen (the backend always yields at least a fallback
-        // message), but never leave the user staring at nothing.
-        setMessages(prev => [...prev, { sender: 'ai', text: 'The AI Copilot is temporarily unavailable. Please try again shortly.' }]);
-      }
-    } catch (err) {
-      const detail = err instanceof ApiError ? err.message : 'Something went wrong reaching the AI Copilot.';
-      setMessages(prev => [...prev, { sender: 'ai', text: detail }]);
-    } finally {
-      setIsSending(false);
-    }
+    // Fire-and-forget into the provider: the request (and its streamed answer)
+    // now lives above the router, so it survives leaving this page.
+    sendMessage(text, selectedPersona);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -136,9 +99,8 @@ export default function AiCopilot() {
           <p className="text-sm text-gray-500 mt-1.5">Natural Language to Manufacturing Insights across all running batches</p>
         </div>
         <button
-           onClick={startNewChat}
-           disabled={isSending}
-           className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold text-gray-700 border border-gray-300 bg-white hover:bg-gray-50 transition-colors disabled:opacity-50 shrink-0"
+           onClick={handleNewChat}
+           className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold text-gray-700 border border-gray-300 bg-white hover:bg-gray-50 transition-colors shrink-0"
         >
            <MessageSquarePlus size={16} /> New Chat
         </button>
@@ -188,13 +150,25 @@ export default function AiCopilot() {
                   onKeyDown={handleKeyDown}
                   disabled={isSending}
                />
-               <button
-                  className="p-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white rounded-md transition-colors"
-                  onClick={handleSend}
-                  disabled={isSending || !inputVal.trim()}
-               >
-                  <Send size={18} />
-               </button>
+               {isSending ? (
+                  <button
+                     className="p-2 bg-gray-700 hover:bg-gray-800 text-white rounded-md transition-colors"
+                     onClick={handleStop}
+                     title="Stop generating"
+                     aria-label="Stop generating"
+                  >
+                     <Square size={18} />
+                  </button>
+               ) : (
+                  <button
+                     className="p-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white rounded-md transition-colors"
+                     onClick={handleSend}
+                     disabled={!inputVal.trim()}
+                     aria-label="Send message"
+                  >
+                     <Send size={18} />
+                  </button>
+               )}
             </div>
          </div>
       </div>

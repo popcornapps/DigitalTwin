@@ -8,37 +8,14 @@
 // batch are honestly less reliable than ones made later - that's reflected
 // in the confidence indicator, not hidden.
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Clock, Gauge, Loader2, XCircle } from 'lucide-react';
 import { fetchRunningBatches, fetchKpiPrediction, fetchTickIntervalSeconds, fetchAiMode, setAiMode } from '../lib/api';
-import type { RunningBatchSummary, KpiPredictionResponse, KpiPrediction, KpiKey, AIMode } from '../lib/api';
+import type { KpiPredictionResponse, KpiPrediction, KpiKey, AIMode } from '../lib/api';
+import { useRunningBatchSelection } from '../hooks/useRunningBatchSelection';
+import { LIVE_POLL_INTERVAL_MS, CONFIDENCE_STYLE, URGENCY_STYLE } from '../lib/liveBatchConstants';
+import type { Status } from '../lib/liveBatchConstants';
 
-// localStorage backstop for the URL param: navigating to a DIFFERENT page
-// (e.g. via the sidebar) and back starts that page's URL fresh with no
-// ?batch= at all - the query string doesn't travel with you the way it does
-// on a plain same-page refresh. localStorage does survive that, so it's
-// consulted as a second choice right after the URL, before falling back to
-// picking a batch from scratch.
 const LAST_BATCH_STORAGE_KEY = 'kpiDeviationPrediction.selectedRunningBatchId';
-
-// Picks which batch should be selected: the URL's own `batch` param first
-// (an explicit/shareable choice), then the last one persisted to
-// localStorage, then the first RUNNING batch (never a Completed/Stopped
-// one, unlike the old data[0] default) - only if none of those are still a
-// real batch in the current list.
-function pickDefaultBatchId(data: RunningBatchSummary[], urlBatchId: string | null): string | null {
-  const storedBatchId = localStorage.getItem(LAST_BATCH_STORAGE_KEY);
-  for (const candidate of [urlBatchId, storedBatchId]) {
-    if (candidate && data.some((b) => b.running_batch_id === candidate)) return candidate;
-  }
-  const running = data.find((b) => b.status === 'Running');
-  if (running) return running.running_batch_id;
-  return data.length > 0 ? data[0].running_batch_id : null;
-}
-
-const LIVE_POLL_INTERVAL_MS = 3000;
-
-type Status = 'normal' | 'warning' | 'critical';
 
 const STATUS_BADGE: Record<Status, string> = {
   normal: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -58,49 +35,20 @@ const STATUS_LABEL: Record<Status, string> = {
   critical: 'Critical',
 };
 
-const CONFIDENCE_STYLE: Record<string, string> = {
-  High: 'text-emerald-700',
-  Medium: 'text-amber-700',
-  Low: 'text-gray-500',
-};
-
 const DIRECTION_ARROW: Record<string, string> = { up: '↑', down: '↓', stable: '→' };
-
-// Same urgency scale/severity ordering used by Process Monitoring's Agent
-// Assessment panel (app.live.llm_agent's URGENCY_LEVELS) - kept visually
-// consistent since it's the same reasoning-layer pattern, just for KPIs.
-const URGENCY_STYLE: Record<string, string> = {
-  'Immediate Action Required': 'bg-red-600 text-white',
-  'Action Recommended Soon': 'bg-amber-500 text-white',
-  'Monitor Closely': 'bg-amber-100 text-amber-800',
-  'Informational Only': 'bg-gray-100 text-gray-600',
-};
 
 const KPI_ORDER: KpiKey[] = ['yield_pct', 'quality_score_pct', 'sec_kwh_per_kg', 'oee_pct', 'total_energy_kwh'];
 
 export default function KpiDeviationPrediction() {
-  const [runningBatches, setRunningBatches] = useState<RunningBatchSummary[]>([]);
-  const [runningBatchesLoading, setRunningBatchesLoading] = useState(true);
-  const [runningBatchesError, setRunningBatchesError] = useState<string | null>(null);
-
-  // Selected batch lives in the URL (?batch=...), not local state - survives
-  // a page refresh and is restored on revisit, instead of resetting to
-  // whatever the mount effect below happens to pick first.
-  const [searchParams, setSearchParams] = useSearchParams();
-  const selectedRunningBatchId = searchParams.get('batch');
-  const setSelectedRunningBatchId = (id: string | null) => {
-    if (id) localStorage.setItem(LAST_BATCH_STORAGE_KEY, id);
-    else localStorage.removeItem(LAST_BATCH_STORAGE_KEY);
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (id) next.set('batch', id);
-        else next.delete('batch');
-        return next;
-      },
-      { replace: true },
-    );
-  };
+  const {
+    runningBatches,
+    setRunningBatches,
+    runningBatchesLoading,
+    runningBatchesError,
+    selectedRunningBatchId,
+    setSelectedRunningBatchId,
+    selectedRunningBatch,
+  } = useRunningBatchSelection(LAST_BATCH_STORAGE_KEY);
 
   const [prediction, setPrediction] = useState<KpiPredictionResponse | null>(null);
   const [waitingForHistory, setWaitingForHistory] = useState(false);
@@ -127,8 +75,6 @@ export default function KpiDeviationPrediction() {
   const [aiMode, setAiModeState] = useState<AIMode>('static');
   const [aiModeUpdating, setAiModeUpdating] = useState(false);
 
-  const selectedRunningBatch = runningBatches.find((b) => b.running_batch_id === selectedRunningBatchId) ?? null;
-
   useEffect(() => {
     fetchTickIntervalSeconds().then((r) => setTickIntervalSeconds(r.tick_interval_seconds)).catch(() => {});
     fetchAiMode().then((r) => setAiModeState(r.mode)).catch(() => {});
@@ -143,30 +89,8 @@ export default function KpiDeviationPrediction() {
       .finally(() => setAiModeUpdating(false));
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    setRunningBatchesLoading(true);
-    setRunningBatchesError(null);
-    fetchRunningBatches()
-      .then((data) => {
-        if (cancelled) return;
-        // Completed/Stopped batches belong in Batch Explorer, not this
-        // live-KPI-prediction selector.
-        const running = data.filter((b) => b.status === 'Running');
-        setRunningBatches(running);
-        const defaultId = pickDefaultBatchId(running, searchParams.get('batch'));
-        if (defaultId !== searchParams.get('batch')) setSelectedRunningBatchId(defaultId);
-      })
-      .catch((err) => {
-        if (!cancelled) setRunningBatchesError(err instanceof Error ? err.message : String(err));
-      })
-      .finally(() => {
-        if (!cancelled) setRunningBatchesLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // Running batches are loaded on mount by useRunningBatchSelection; the poll
+  // below also refreshes their live status every tick.
 
   // Guards against overlapping fetchKpiPrediction calls: in Agent LLM mode
   // each request can take much longer than the 3s poll interval (up to ~5
@@ -178,6 +102,10 @@ export default function KpiDeviationPrediction() {
   // means the page always shows the most recent request's result, not
   // whichever one happened to land last.
   const kpiFetchInFlightRef = useRef(false);
+  // Separate in-flight guard for the running-batches refresh so it can't stack
+  // up under latency (the request can outlast the 3s poll interval, same as the
+  // KPI fetch below).
+  const batchListInFlightRef = useRef(false);
 
   useEffect(() => {
     if (!selectedRunningBatchId) return;
@@ -189,15 +117,21 @@ export default function KpiDeviationPrediction() {
       // fetchKpiPrediction only returns data once 30+ minutes of history
       // exist, so relying on it alone left the elapsed-minutes counter
       // frozen for the entire first 30 minutes of every batch.
-      fetchRunningBatches()
-        .then((data) => {
-          if (cancelled) return;
-          setRunningBatches(data.filter((b) => b.status === 'Running'));
-        })
-        .catch(() => {
-          // A transient poll failure isn't worth a full-page error state -
-          // the next tick will retry.
-        });
+      if (!batchListInFlightRef.current) {
+        batchListInFlightRef.current = true;
+        fetchRunningBatches()
+          .then((data) => {
+            if (cancelled) return;
+            setRunningBatches(data.filter((b) => b.status === 'Running'));
+          })
+          .catch(() => {
+            // A transient poll failure isn't worth a full-page error state -
+            // the next tick will retry.
+          })
+          .finally(() => {
+            batchListInFlightRef.current = false;
+          });
+      }
 
       if (kpiFetchInFlightRef.current) return;
       kpiFetchInFlightRef.current = true;

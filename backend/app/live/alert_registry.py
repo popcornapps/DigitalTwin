@@ -43,11 +43,13 @@ this file still never touches app.state/app.services/the trained model.
 """
 import asyncio
 import logging
+import threading
 from datetime import datetime, timedelta, timezone
 
+import psycopg2.errors
 import psycopg2.extras
 
-from app.db import get_connection
+from app.db import connection
 from app.live import llm_agent
 from app.live.models import DeviationAlert, ParameterAssessment, RunningBatch
 
@@ -71,8 +73,28 @@ ALERT_COLUMNS = [
     'alert_summary', 'trigger_explanation', 'urgency', 'operational_impact',
     'root_cause_confidence_pct', 'root_cause_confidence_level', 'root_cause_confidence_explanation',
     'recommendation_confidence_pct', 'recommendation_confidence_level', 'recommendation_confidence_explanation',
-    'reasoning_source', 'human_decision', 'human_decision_at', 'reasoning_fingerprint', 'source',
+    'reasoning_source', 'human_decision', 'human_decision_at', 'decided_by', 'reasoning_fingerprint', 'source',
 ]
+
+# Lazy, one-time column migration so `decided_by` works on an already-created
+# alerts table without a manual re-run (CREATE TABLE IF NOT EXISTS won't add a
+# column to an existing table). Runs before the first query, which is where
+# ALERT_COLUMNS (now including decided_by) first appears in a SELECT.
+_columns_ready = False
+_columns_lock = threading.Lock()
+
+
+def _ensure_columns() -> None:
+    global _columns_ready
+    if _columns_ready:
+        return
+    with _columns_lock:
+        if _columns_ready:
+            return
+        with connection() as conn, conn.cursor() as cur:
+            cur.execute('ALTER TABLE alerts ADD COLUMN IF NOT EXISTS decided_by text')
+            conn.commit()
+        _columns_ready = True
 
 
 def _row_to_alert(row: tuple) -> DeviationAlert:
@@ -94,11 +116,16 @@ def _alert_values(alert: DeviationAlert) -> list:
 
 class AlertRegistry:
     def __init__(self):
-        self._seq = self._load_seq()
+        # Lazily loaded on first _next_id() call, NOT at import time - a DB
+        # that's unreachable at startup must not crash the whole backend on
+        # `import app.live.alert_registry` (the module-level singleton below
+        # used to run a SELECT right here in __init__).
+        self._seq = None
+        self._seq_lock = threading.Lock()
 
     @staticmethod
     def _load_seq() -> int:
-        with get_connection() as conn, conn.cursor() as cur:
+        with connection() as conn, conn.cursor() as cur:
             cur.execute('SELECT alert_id FROM alerts')
             ids = [r[0] for r in cur.fetchall()]
         if not ids:
@@ -108,12 +135,17 @@ class AlertRegistry:
         return max(int(aid.split('-')[1]) for aid in ids)
 
     def _next_id(self) -> str:
+        if self._seq is None:
+            with self._seq_lock:
+                if self._seq is None:
+                    self._seq = self._load_seq()
         self._seq += 1
         return f'ALERT-{self._seq:04d}'
 
     @staticmethod
     def _find_open(batch_id: str, parameter: str) -> DeviationAlert | None:
-        with get_connection() as conn, conn.cursor() as cur:
+        _ensure_columns()
+        with connection() as conn, conn.cursor() as cur:
             cur.execute(
                 f"SELECT {', '.join(ALERT_COLUMNS)} FROM alerts "
                 "WHERE running_batch_id = %s AND parameter = %s AND status = 'Open' LIMIT 1",
@@ -124,20 +156,42 @@ class AlertRegistry:
 
     @staticmethod
     def _insert(alert: DeviationAlert) -> None:
+        _ensure_columns()
         col_list = ', '.join(ALERT_COLUMNS)
         placeholders = ', '.join(['%s'] * len(ALERT_COLUMNS))
-        with get_connection() as conn, conn.cursor() as cur:
-            cur.execute(f'INSERT INTO alerts ({col_list}) VALUES ({placeholders})', _alert_values(alert))
-            conn.commit()
+        try:
+            with connection() as conn, conn.cursor() as cur:
+                cur.execute(f'INSERT INTO alerts ({col_list}) VALUES ({placeholders})', _alert_values(alert))
+                conn.commit()
+        except psycopg2.errors.UniqueViolation:
+            # The partial unique index idx_alerts_one_open fired: a concurrent
+            # writer already created the single 'Open' alert for this
+            # (batch, parameter). That writer's row wins; this insert is simply
+            # dropped (no duplicate), and the next tick's sync finds and
+            # updates the existing open alert as usual. (No-op if the index
+            # isn't present yet - then this branch just never triggers.)
+            logger.debug('Skipped duplicate open alert for %s/%s (already created concurrently)',
+                         alert.running_batch_id, alert.parameter)
 
     @staticmethod
-    def _update(alert: DeviationAlert) -> None:
-        set_clause = ', '.join(f'{col} = %s' for col in ALERT_COLUMNS if col != 'alert_id')
-        values = [getattr(alert, col) if col != 'reasoning_fingerprint' or getattr(alert, col) is None
-                  else psycopg2.extras.Json(list(getattr(alert, col)))
-                  for col in ALERT_COLUMNS if col != 'alert_id']
-        with get_connection() as conn, conn.cursor() as cur:
-            cur.execute(f'UPDATE alerts SET {set_clause} WHERE alert_id = %s', values + [alert.alert_id])
+    def _update_columns(alert_id: str, **fields) -> None:
+        """Partial UPDATE - touches only the given columns. Every caller
+        passes exactly the columns IT owns (the scheduler tick's
+        deterministic-fact/reasoning refresh vs. a human's acknowledge/
+        reject decision never share a column), so two writers racing on the
+        same alert_id can no longer silently clobber each other's change
+        with a stale full-row snapshot - the old _update(alert) here
+        overwrote every column from whatever was read at the start of the
+        caller, which is exactly what let a tick's delayed write (it awaits
+        an LLM call first) revert an acknowledge/reject that happened in
+        between the read and the write."""
+        set_clause = ', '.join(f'{col} = %s' for col in fields)
+        values = [
+            psycopg2.extras.Json(list(v)) if col == 'reasoning_fingerprint' and v is not None else v
+            for col, v in fields.items()
+        ]
+        with connection() as conn, conn.cursor() as cur:
+            cur.execute(f'UPDATE alerts SET {set_clause} WHERE alert_id = %s', values + [alert_id])
             conn.commit()
 
     @staticmethod
@@ -168,7 +222,11 @@ class AlertRegistry:
         assessment.reasoning_source = reasoning['reasoning_source']
 
     async def sync_from_assessment(self, batch: RunningBatch, assessment: ParameterAssessment) -> None:
-        existing = self._find_open(batch.running_batch_id, assessment.key)
+        # DB I/O is offloaded to a worker thread (asyncio.to_thread) so a slow
+        # or stalled Postgres can't freeze the event loop and every concurrent
+        # HTTP request with it - consistent with how the LLM call below, and
+        # the rest of the live plane, already stay off the loop.
+        existing = await asyncio.to_thread(self._find_open, batch.running_batch_id, assessment.key)
         is_deviating = assessment.trigger_type is not None
 
         if not is_deviating:
@@ -176,11 +234,22 @@ class AlertRegistry:
                 existing.status = 'Resolved'
                 existing.resolved_at_elapsed_minutes = batch.elapsed_minutes
                 existing.resolved_at = datetime.now(timezone.utc)
-                self._update(existing)
+                await asyncio.to_thread(
+                    self._update_columns,
+                    existing.alert_id,
+                    status=existing.status,
+                    resolved_at_elapsed_minutes=existing.resolved_at_elapsed_minutes,
+                    resolved_at=existing.resolved_at,
+                )
             return
 
+        # Case-insensitive: current_status/predicted_status are title-cased
+        # elsewhere ('Critical'), so a plain `'critical' in (...)` membership
+        # test would never match and would silently downgrade every Critical
+        # deviation to 'Warning' whenever llm_context has no explicit severity.
+        statuses = {str(assessment.current_status).lower(), str(assessment.predicted_status or '').lower()}
         severity = (assessment.llm_context or {}).get('severity') or (
-            'Critical' if 'critical' in (assessment.current_status, assessment.predicted_status or '') else 'Warning'
+            'Critical' if 'critical' in statuses else 'Warning'
         )
         fingerprint = self._fingerprint(assessment, severity)
 
@@ -202,6 +271,24 @@ class AlertRegistry:
             existing.recommendation_confidence_level = assessment.recommendation_confidence_level
             existing.recommendation_confidence_explanation = assessment.recommendation_confidence_explanation
 
+            # Only the deterministic facts this tick actually owns - never
+            # human_decision/human_decision_at, so a concurrent acknowledge/
+            # reject can't be clobbered by this write (see _update_columns).
+            deterministic_fields = dict(
+                trigger_type=existing.trigger_type,
+                severity=existing.severity,
+                observation=existing.observation,
+                predicted_observation=existing.predicted_observation,
+                time_to_breach_minutes=existing.time_to_breach_minutes,
+                confidence=existing.confidence,
+                root_cause_confidence_pct=existing.root_cause_confidence_pct,
+                root_cause_confidence_level=existing.root_cause_confidence_level,
+                root_cause_confidence_explanation=existing.root_cause_confidence_explanation,
+                recommendation_confidence_pct=existing.recommendation_confidence_pct,
+                recommendation_confidence_level=existing.recommendation_confidence_level,
+                recommendation_confidence_explanation=existing.recommendation_confidence_explanation,
+            )
+
             if existing.reasoning_fingerprint == fingerprint:
                 # No material change - keep the persisted narrative stable,
                 # just mirror it back so the live view matches.
@@ -212,12 +299,24 @@ class AlertRegistry:
                 assessment.recommended_action = existing.recommended_action
                 assessment.operational_impact = existing.operational_impact
                 assessment.reasoning_source = existing.reasoning_source
-                self._update(existing)
+                await asyncio.to_thread(self._update_columns, existing.alert_id, **deterministic_fields)
                 return
 
             reasoning = await asyncio.to_thread(llm_agent.generate_alert_reasoning, assessment.llm_context or {})
             self._apply_reasoning(existing, assessment, reasoning, fingerprint)
-            self._update(existing)
+            await asyncio.to_thread(
+                self._update_columns,
+                existing.alert_id,
+                **deterministic_fields,
+                alert_summary=existing.alert_summary,
+                trigger_explanation=existing.trigger_explanation,
+                urgency=existing.urgency,
+                likely_root_cause=existing.likely_root_cause,
+                recommended_action=existing.recommended_action,
+                operational_impact=existing.operational_impact,
+                reasoning_source=existing.reasoning_source,
+                reasoning_fingerprint=existing.reasoning_fingerprint,
+            )
             return
 
         reasoning = await asyncio.to_thread(llm_agent.generate_alert_reasoning, assessment.llm_context or {})
@@ -245,7 +344,7 @@ class AlertRegistry:
             recommendation_confidence_explanation=assessment.recommendation_confidence_explanation,
         )
         self._apply_reasoning(alert, assessment, reasoning, fingerprint)
-        self._insert(alert)
+        await asyncio.to_thread(self._insert, alert)
 
     async def sync_from_kpi_prediction(self, batch: RunningBatch, kpi_calc: dict) -> None:
         """Same create/update/resolve pattern as sync_from_assessment, but for
@@ -257,14 +356,22 @@ class AlertRegistry:
         _reasoning_cache), so by the time kpi_calc reaches here its narrative
         fields are already stable - no second fingerprint-gating layer is
         needed here, just write whatever's currently in kpi_calc."""
-        existing = self._find_open(batch.running_batch_id, kpi_calc['key'])
+        # DB I/O offloaded to a worker thread so a slow Postgres can't freeze
+        # the event loop (see sync_from_assessment).
+        existing = await asyncio.to_thread(self._find_open, batch.running_batch_id, kpi_calc['key'])
 
         if kpi_calc['status'] == 'normal':
             if existing is not None:
                 existing.status = 'Resolved'
                 existing.resolved_at_elapsed_minutes = batch.elapsed_minutes
                 existing.resolved_at = datetime.now(timezone.utc)
-                self._update(existing)
+                await asyncio.to_thread(
+                    self._update_columns,
+                    existing.alert_id,
+                    status=existing.status,
+                    resolved_at_elapsed_minutes=existing.resolved_at_elapsed_minutes,
+                    resolved_at=existing.resolved_at,
+                )
             return
 
         severity = kpi_calc['status'].title()  # 'warning'/'critical' -> 'Warning'/'Critical'
@@ -285,7 +392,20 @@ class AlertRegistry:
             existing.urgency = kpi_calc['urgency']
             existing.operational_impact = kpi_calc['operational_impact']
             existing.reasoning_source = kpi_calc['reasoning_source']
-            self._update(existing)
+            await asyncio.to_thread(
+                self._update_columns,
+                existing.alert_id,
+                severity=existing.severity,
+                observation=existing.observation,
+                confidence=existing.confidence,
+                likely_root_cause=existing.likely_root_cause,
+                recommended_action=existing.recommended_action,
+                alert_summary=existing.alert_summary,
+                trigger_explanation=existing.trigger_explanation,
+                urgency=existing.urgency,
+                operational_impact=existing.operational_impact,
+                reasoning_source=existing.reasoning_source,
+            )
             return
 
         alert = DeviationAlert(
@@ -311,7 +431,7 @@ class AlertRegistry:
             reasoning_source=kpi_calc['reasoning_source'],
             source='kpi_prediction',
         )
-        self._insert(alert)
+        await asyncio.to_thread(self._insert, alert)
 
     @staticmethod
     def list_alerts(status: str | None = None) -> list[DeviationAlert]:
@@ -322,32 +442,40 @@ class AlertRegistry:
             query += ' AND status = %s'
             params.append(status)
         query += ' ORDER BY created_at DESC'
-        with get_connection() as conn, conn.cursor() as cur:
+        _ensure_columns()
+        with connection() as conn, conn.cursor() as cur:
             cur.execute(query, params)
             rows = cur.fetchall()
         return [_row_to_alert(row) for row in rows]
 
     @staticmethod
     def get(alert_id: str) -> DeviationAlert | None:
-        with get_connection() as conn, conn.cursor() as cur:
+        _ensure_columns()
+        with connection() as conn, conn.cursor() as cur:
             cur.execute(f"SELECT {', '.join(ALERT_COLUMNS)} FROM alerts WHERE alert_id = %s", (alert_id,))
             row = cur.fetchone()
         return _row_to_alert(row) if row else None
 
-    def _set_human_decision(self, alert_id: str, decision: str) -> DeviationAlert | None:
+    def _set_human_decision(self, alert_id: str, decision: str, decided_by: str | None = None) -> DeviationAlert | None:
         alert = self.get(alert_id)
         if alert is None:
             return None
         alert.human_decision = decision
         alert.human_decision_at = datetime.now(timezone.utc)
-        self._update(alert)
+        alert.decided_by = decided_by
+        self._update_columns(
+            alert_id,
+            human_decision=alert.human_decision,
+            human_decision_at=alert.human_decision_at,
+            decided_by=alert.decided_by,
+        )
         return alert
 
-    def acknowledge(self, alert_id: str) -> DeviationAlert | None:
-        return self._set_human_decision(alert_id, 'Acknowledged')
+    def acknowledge(self, alert_id: str, decided_by: str | None = None) -> DeviationAlert | None:
+        return self._set_human_decision(alert_id, 'Acknowledged', decided_by)
 
-    def reject(self, alert_id: str) -> DeviationAlert | None:
-        return self._set_human_decision(alert_id, 'Rejected')
+    def reject(self, alert_id: str, decided_by: str | None = None) -> DeviationAlert | None:
+        return self._set_human_decision(alert_id, 'Rejected', decided_by)
 
     @staticmethod
     def delete_older_than(cutoff: datetime) -> int:
@@ -360,7 +488,7 @@ class AlertRegistry:
         deviating parameter gets swept this way, the next tick's
         sync_from_assessment/sync_from_kpi_prediction simply creates a fresh
         one (no existing 'Open' row is found) - self-healing, not a gap."""
-        with get_connection() as conn, conn.cursor() as cur:
+        with connection() as conn, conn.cursor() as cur:
             cur.execute('DELETE FROM alerts WHERE created_at < %s', (cutoff,))
             deleted = cur.rowcount
             conn.commit()
@@ -376,7 +504,7 @@ class AlertRegistry:
         N" window - this is the one place this module's own docstring's
         "nothing here deletes anything" stops being true, deliberately, so
         the alerts table doesn't grow forever across a long-running demo."""
-        with get_connection() as conn, conn.cursor() as cur:
+        with connection() as conn, conn.cursor() as cur:
             cur.execute('DELETE FROM alerts WHERE running_batch_id = %s', (running_batch_id,))
             conn.commit()
 

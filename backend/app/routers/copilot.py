@@ -1,13 +1,19 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from app.copilot import service
+from app.rate_limit import rate_limit
 from app.schemas.copilot import CopilotChatRequest
 
 router = APIRouter(prefix='/api/copilot', tags=['copilot'])
 
+# Each chat message is a real (paid) LLM round-trip, so cap how fast one client
+# can fire them - stops a single user from running up unbounded token cost or
+# DoSing the backend. Generous enough for normal interactive use.
+_chat_rate_limit = rate_limit(max_requests=20, window_seconds=60)
 
-@router.post('/chat')
+
+@router.post('/chat', dependencies=[Depends(_chat_rate_limit)])
 def chat(req: CopilotChatRequest):
     # conversation_id is resolved up front (cheap, synchronous) so it can go
     # out as a response header immediately, before the streamed reply body -
