@@ -40,9 +40,9 @@ jobs:
     pool:
       vmImage: ubuntu-latest
     steps:
-      - task: NodeTool@0
+      - task: UseNode@1
         inputs:
-          versionSpec: '20.x'
+          version: '20.x'
       - script: npm ci
         workingDirectory: frontend
         displayName: Install frontend deps
