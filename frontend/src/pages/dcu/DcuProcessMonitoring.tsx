@@ -8,21 +8,24 @@ import {
   type DcuParameterPredictionResponse, type DcuParameterAssessment,
 } from '../../lib/dcuApi';
 import { DcuAiModeToggle } from '../../components/DcuAiModeToggle';
+import { DcuSelect } from '../../components/DcuSelect';
 import { stripUnitPrefix } from '../../lib/dcuFormat';
-import { LIVE_POLL_INTERVAL_MS, CONFIDENCE_STYLE, URGENCY_STYLE, type Status } from '../../lib/liveBatchConstants';
+import { useTheme } from '../../context/ThemeContext';
+import { getDcuChartPalette } from '../../lib/chartTheme';
+import { LIVE_POLL_INTERVAL_MS, DCU_CONFIDENCE_STYLE as CONFIDENCE_STYLE, DCU_URGENCY_STYLE as URGENCY_STYLE, type Status } from '../../lib/liveBatchConstants';
 
 const HISTORY_MINUTES = 10;
 
 const STATUS_DOT: Record<Status, string> = {
   normal: 'bg-green-500',
-  warning: 'bg-yellow-500',
-  critical: 'bg-red-500',
+  warning: 'bg-dcu-amber-500',
+  critical: 'bg-dcu-red-500',
 };
 
 const HEADLINE_STYLE: Record<Status, { bg: string; border: string; text: string; label: string; Icon: typeof CheckCircle2 }> = {
-  normal: { bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-800', label: 'On Track', Icon: CheckCircle2 },
-  warning: { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800', label: 'Needs Attention', Icon: AlertTriangle },
-  critical: { bg: 'bg-red-50', border: 'border-red-200', text: 'text-red-800', label: 'Deviating', Icon: XCircle },
+  normal: { bg: 'bg-emerald-50 dark:bg-emerald-900/30', border: 'border-emerald-200 dark:border-emerald-800', text: 'text-emerald-800 dark:text-emerald-300', label: 'On Track', Icon: CheckCircle2 },
+  warning: { bg: 'bg-dcu-amber-50 dark:bg-dcu-amber-900/30', border: 'border-dcu-amber-200 dark:border-dcu-amber-800', text: 'text-dcu-amber-800 dark:text-dcu-amber-300', label: 'Needs Attention', Icon: AlertTriangle },
+  critical: { bg: 'bg-dcu-red-50 dark:bg-dcu-red-900/30', border: 'border-dcu-red-200 dark:border-dcu-red-800', text: 'text-dcu-red-800 dark:text-dcu-red-300', label: 'Deviating', Icon: XCircle },
 };
 
 // Same badge/label vocabulary as Pharma's ProcessMonitoring.tsx (app.live.
@@ -30,9 +33,9 @@ const HEADLINE_STYLE: Record<Status, { bg: string; border: string; text: string;
 // copies, not a shared import, to keep DCU fully independent of Pharma per
 // the project's process-separation rule.
 const AGENT_STATUS_BADGE: Record<Status, string> = {
-  normal: 'bg-emerald-100 text-emerald-800',
-  warning: 'bg-amber-100 text-amber-800',
-  critical: 'bg-red-100 text-red-800',
+  normal: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300',
+  warning: 'bg-dcu-amber-100 dark:bg-dcu-amber-900/40 text-dcu-amber-800 dark:text-dcu-amber-300',
+  critical: 'bg-dcu-red-100 dark:bg-dcu-red-900/40 text-dcu-red-800 dark:text-dcu-red-300',
 };
 
 const TRIGGER_LABEL: Record<string, string> = {
@@ -42,6 +45,8 @@ const TRIGGER_LABEL: Record<string, string> = {
 };
 
 export default function DcuProcessMonitoring() {
+  const { theme } = useTheme();
+  const chart = getDcuChartPalette(theme === 'dark');
   const [units, setUnits] = useState<string[]>([]);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [entities, setEntities] = useState<DcuEntity[]>([]);
@@ -238,7 +243,7 @@ export default function DcuProcessMonitoring() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto flex flex-col items-center justify-center h-96 gap-3 text-gray-500">
+      <div className="max-w-7xl mx-auto flex flex-col items-center justify-center h-96 gap-3 text-dcu-slate-500 dark:text-dcu-slate-400">
         <Loader2 className="animate-spin" size={28} />
         <p className="text-sm font-medium">Loading DCU entities…</p>
       </div>
@@ -251,19 +256,18 @@ export default function DcuProcessMonitoring() {
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Process Monitoring</h1>
+          <h1 className="text-2xl font-bold font-dcuDisplay text-dcu-slate-900 dark:text-dcu-slate-50">Process Monitoring</h1>
           <div className="flex items-center gap-2 mt-1">
-            <p className="text-sm text-gray-500">Live telemetry for</p>
-            <select
+            <p className="text-sm text-dcu-slate-500 dark:text-dcu-slate-400">Live telemetry for</p>
+            <DcuSelect
+              size="sm"
               value={selectedUnitId ?? ''}
-              onChange={(e) => setSelectedUnitId(e.target.value)}
-              className="bg-gray-50 border border-gray-200 text-sm text-gray-700 rounded font-medium px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-            >
-              {units.map((u) => <option key={u} value={u}>{u}</option>)}
-            </select>
+              onChange={setSelectedUnitId}
+              options={units.map((u) => ({ value: u, label: u }))}
+            />
           </div>
           {selectedEntity && (
-            <p className="text-xs text-black mt-1 flex items-center font-medium gap-1.5 flex-wrap">
+            <p className="text-sm text-dcu-slate-500 dark:text-dcu-slate-400 flex items-center gap-1.5 flex-wrap">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               live feed
               {selectedEntity.target_duration_minutes != null ? (
@@ -283,8 +287,8 @@ export default function DcuProcessMonitoring() {
           which one is selected below. This makes that visible at a glance,
           instead of the entity dropdown looking like "pick a batch." */}
       <div>
-        <h2 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 flex items-center gap-1.5">
-          <Radio size={12} className="text-emerald-500" /> Live Overview — all 4 running now
+        <h2 className="text-xs font-bold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+          <Radio size={12} className="text-emerald-500 dark:text-emerald-400" /> Live Overview — all 4 running now
         </h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {entities.map((e) => {
@@ -295,19 +299,19 @@ export default function DcuProcessMonitoring() {
                 key={e.entity_id}
                 type="button"
                 onClick={() => setSelectedEntityId(e.entity_id)}
-                className={`text-left bg-white rounded-lg border p-3 transition-all hover:shadow-sm ${
-                  e.entity_id === selectedEntityId ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-gray-200'
+                className={`text-left bg-white dark:bg-dcu-slate-900 rounded-lg border p-3 transition-all hover:shadow-sm ${
+                  e.entity_id === selectedEntityId ? 'border-dcu-steel-400 ring-2 ring-dcu-steel-100' : 'border-dcu-slate-200 dark:border-dcu-slate-700'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-xs font-bold text-gray-800 truncate">{stripUnitPrefix(e.entity_id)}</span>
+                  <span className="text-xs font-bold text-dcu-slate-800 dark:text-dcu-slate-100 truncate">{stripUnitPrefix(e.entity_id)}</span>
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                 </div>
-                <p className="text-2xs font-semibold text-gray-500 capitalize mb-1.5">{e.phase.replace('_', ' ')}</p>
+                <p className="text-2xs font-semibold text-dcu-slate-500 dark:text-dcu-slate-400 capitalize mb-1.5">{e.phase.replace('_', ' ')}</p>
                 {readingEntries.map(([key, value]) => (
-                  <div key={key} className="flex justify-between text-2xs text-gray-500">
+                  <div key={key} className="flex justify-between text-2xs text-dcu-slate-500 dark:text-dcu-slate-400">
                     <span className="truncate">{configByKey[key]?.label ?? key}</span>
-                    <span className="font-semibold text-gray-800 shrink-0">{value.toFixed(1)} {configByKey[key]?.unit}</span>
+                    <span className="font-semibold text-dcu-slate-800 dark:text-dcu-slate-100 shrink-0">{value.toFixed(1)} {configByKey[key]?.unit}</span>
                   </div>
                 ))}
               </button>
@@ -318,7 +322,7 @@ export default function DcuProcessMonitoring() {
 
       <div>
         {availableKeys.length > 0 && (
-          <div className={`rounded-xl border p-5 flex items-center gap-4 mb-6 ${headline.bg} ${headline.border}`}>
+          <div className={`rounded-dcu-card border p-5 flex items-center gap-4 mb-6 ${headline.bg} ${headline.border}`}>
             <headline.Icon size={32} className={headline.text} />
             <div>
               <div className={`text-lg font-bold ${headline.text}`}>{headline.label}</div>
@@ -342,34 +346,34 @@ export default function DcuProcessMonitoring() {
                 key={key}
                 type="button"
                 onClick={() => setActiveParamKey(key)}
-                className={`w-full text-left bg-white rounded-lg shadow-sm border p-5 relative overflow-hidden transition-all hover:shadow-md ${
-                  isSelected ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-gray-200 hover:border-indigo-200'
+                className={`w-full text-left bg-white dark:bg-dcu-slate-900 rounded-lg shadow-sm border p-5 relative overflow-hidden transition-all hover:shadow-md ${
+                  isSelected ? 'border-dcu-steel-400 ring-2 ring-dcu-steel-100' : 'border-dcu-slate-200 dark:border-dcu-slate-700 hover:border-dcu-steel-200 hover:dark:border-dcu-steel-800'
                 }`}
               >
                 <div className="flex justify-between items-start mb-1 gap-2 min-w-0">
-                  <span className="text-sm font-medium text-gray-500 truncate">{cfg?.label ?? key}</span>
+                  <span className="text-sm font-medium text-dcu-slate-500 dark:text-dcu-slate-400 truncate">{cfg?.label ?? key}</span>
                   <span className={`w-3 h-3 rounded-full shrink-0 ${STATUS_DOT[status]}`}></span>
                 </div>
-                <span className="text-2xs font-bold text-gray-400 uppercase tracking-wider">{cfg?.source_type ?? ''}</span>
-                <div className="text-2xl font-bold text-gray-900">{latestValue != null ? latestValue.toFixed(2) : '—'} {cfg?.unit}</div>
+                <span className="text-2xs font-bold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider">{cfg?.source_type ?? ''}</span>
+                <div className="text-2xl font-bold text-dcu-slate-900 dark:text-dcu-slate-50">{latestValue != null ? latestValue.toFixed(2) : '—'} {cfg?.unit}</div>
                 {isDrum ? (
-                  <div className="mt-2 text-sm text-gray-500 flex justify-between">
+                  <div className="mt-2 text-sm text-dcu-slate-500 dark:text-dcu-slate-400 flex justify-between">
                     <span>Golden Cycle: {golden != null ? golden.toFixed(2) : '—'}</span>
                     {dev != null && (
-                      <span className={`font-medium ${dev > 0 ? 'text-rose-600' : dev < 0 ? 'text-indigo-600' : 'text-gray-600'}`}>
+                      <span className={`font-medium ${dev > 0 ? 'text-dcu-red-600 dark:text-dcu-red-400' : dev < 0 ? 'text-dcu-steel-600 dark:text-dcu-steel-400' : 'text-dcu-slate-600 dark:text-dcu-slate-400'}`}>
                         Dev: {dev > 0 ? '+' : ''}{dev.toFixed(2)}
                       </span>
                     )}
                   </div>
                 ) : (
-                  <div className="mt-2 text-sm text-gray-400">Continuous reading — no cycle reference</div>
+                  <div className="mt-2 text-sm text-dcu-slate-400 dark:text-dcu-slate-500">Continuous reading — no cycle reference</div>
                 )}
                 {(() => {
                   const predicted = parameterPrediction?.parameters?.[key];
                   if (predicted == null) {
                     return (
-                      <div className="mt-3 pt-3 border-t border-gray-100">
-                        <span className="text-2xs text-gray-400 italic">
+                      <div className="mt-3 pt-3 border-t border-dcu-slate-100 dark:border-dcu-slate-800">
+                        <span className="text-2xs text-dcu-slate-400 dark:text-dcu-slate-500 italic">
                           {parameterPrediction?.available === false
                             ? 'Forecast available once 30 min of history exist'
                             : 'Loading forecast…'}
@@ -378,14 +382,14 @@ export default function DcuProcessMonitoring() {
                     );
                   }
                   const Arrow = latestValue == null || predicted === latestValue ? Minus : predicted > latestValue ? ArrowUp : ArrowDown;
-                  const arrowColor = latestValue == null || predicted === latestValue ? 'text-gray-400' : predicted > latestValue ? 'text-rose-500' : 'text-indigo-500';
+                  const arrowColor = latestValue == null || predicted === latestValue ? 'text-dcu-slate-400 dark:text-dcu-slate-500' : predicted > latestValue ? 'text-dcu-red-500' : 'text-dcu-steel-500';
                   return (
-                    <div className="mt-3 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
-                      <span className="text-2xs text-gray-500 font-medium flex items-center gap-1 shrink-0">
+                    <div className="mt-3 pt-3 border-t border-dcu-slate-100 dark:border-dcu-slate-800 flex items-center justify-between gap-2">
+                      <span className="text-2xs text-dcu-slate-500 dark:text-dcu-slate-400 font-medium flex items-center gap-1 shrink-0">
                         <Arrow size={12} className={arrowColor} />
                         Predicted (30 min)
                       </span>
-                      <span className="text-sm font-bold text-gray-800 shrink-0">{predicted.toFixed(2)} {cfg?.unit}</span>
+                      <span className="text-sm font-bold text-dcu-slate-800 dark:text-dcu-slate-100 shrink-0">{predicted.toFixed(2)} {cfg?.unit}</span>
                     </div>
                   );
                 })()}
@@ -397,27 +401,27 @@ export default function DcuProcessMonitoring() {
         {activeParamKey && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
             <div className="lg:col-span-2 space-y-6">
-              <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 flex flex-col">
+              <div className="bg-white dark:bg-dcu-slate-900 rounded-lg shadow-sm border border-dcu-slate-200 dark:border-dcu-slate-700 p-6 flex flex-col">
                 <div className="flex justify-between items-center mb-2">
-                  <h2 className="text-lg font-semibold text-gray-800">Parameter Trend Comparison</h2>
-                  <span className="bg-indigo-50 text-indigo-700 text-xs font-semibold px-2.5 py-1 rounded-md border border-indigo-100">
+                  <h2 className="text-lg font-semibold text-dcu-slate-800 dark:text-dcu-slate-100">Parameter Trend Comparison</h2>
+                  <span className="bg-dcu-steel-50 dark:bg-dcu-steel-900/30 text-dcu-steel-700 dark:text-dcu-steel-400 text-xs font-semibold px-2.5 py-1 rounded-md border border-dcu-steel-100 dark:border-dcu-steel-800">
                     {activeCfg?.label ?? activeParamKey}
                   </span>
                 </div>
-                <p className="text-xs text-gray-400 mb-4">
+                <p className="text-xs text-dcu-slate-400 dark:text-dcu-slate-500 mb-4">
                   {isDrum ? 'The dashed gold line is the Golden Cycle (no-fault) reference at this same elapsed time.' : 'Continuous reading — no Golden Cycle reference for this entity.'}
                 </p>
                 <div className="h-80 w-full relative">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
-                      <XAxis dataKey="elapsed_minutes" stroke="#9ca3af" fontSize={12} tickMargin={10} minTickGap={20} label={{ value: 'Elapsed minutes', position: 'insideBottom', offset: -3, fontSize: 11 }} />
-                      <YAxis stroke="#6b7280" fontSize={12} tickFormatter={(val) => (typeof val === 'number' ? val.toFixed(1) : val)} />
-                      <Tooltip contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-                      <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px', paddingBottom: '10px' }} />
-                      <Line type="monotone" dataKey="value" name={`Current ${activeCfg?.label ?? ''}`} stroke="#3b82f6" strokeWidth={2.5} dot={false} activeDot={{ r: 6 }} />
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chart.grid} />
+                      <XAxis dataKey="elapsed_minutes" stroke={chart.axis} fontSize={12} tickMargin={10} minTickGap={20} label={{ value: 'Elapsed minutes', position: 'insideBottom', offset: -3, fontSize: 11 }} />
+                      <YAxis stroke={chart.axis} fontSize={12} tickFormatter={(val) => (typeof val === 'number' ? val.toFixed(1) : val)} />
+                      <Tooltip contentStyle={{ borderRadius: '8px', backgroundColor: chart.tooltipBg, border: `1px solid ${chart.tooltipBorder}`, color: chart.tooltipText, boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} labelStyle={{ color: chart.tooltipText }} />
+                      <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px', paddingBottom: '10px', color: chart.legendText }} />
+                      <Line type="monotone" dataKey="value" name={`Current ${activeCfg?.label ?? ''}`} stroke={chart.primary} strokeWidth={2.5} dot={false} activeDot={{ r: 6 }} />
                       {isDrum && (
-                        <Line type="monotone" dataKey="golden" name={`Golden Cycle ${activeCfg?.label ?? ''}`} stroke="#eab308" strokeWidth={2} strokeDasharray="5 5" dot={false} />
+                        <Line type="monotone" dataKey="golden" name={`Golden Cycle ${activeCfg?.label ?? ''}`} stroke={chart.reference} strokeWidth={2} strokeDasharray="5 5" dot={false} />
                       )}
                     </LineChart>
                   </ResponsiveContainer>
@@ -425,14 +429,14 @@ export default function DcuProcessMonitoring() {
               </div>
 
               {paramConfig.length > 0 && historyRows.length > 0 && (
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-                  <h2 className="text-sm font-semibold text-gray-800 mb-3">
-                    History <span className="text-xs font-normal text-gray-400">(last {HISTORY_MINUTES} readings)</span>
+                <div className="bg-white dark:bg-dcu-slate-900 rounded-lg shadow-sm border border-dcu-slate-200 dark:border-dcu-slate-700 p-4">
+                  <h2 className="text-sm font-semibold text-dcu-slate-800 dark:text-dcu-slate-100 mb-3">
+                    History <span className="text-xs font-normal text-dcu-slate-400 dark:text-dcu-slate-500">(last {HISTORY_MINUTES} readings)</span>
                   </h2>
                   <div className="overflow-y-auto max-h-72">
                     <table className="w-full text-xs border-collapse">
                       <thead>
-                        <tr className="text-gray-400 text-2xs uppercase tracking-wide">
+                        <tr className="text-dcu-slate-400 dark:text-dcu-slate-500 text-2xs uppercase tracking-wide">
                           <th className="text-left font-semibold px-1.5 py-1">Min</th>
                           {availableKeys.map((key) => (
                             <th key={key} className="text-right font-semibold px-1.5 py-1">{configByKey[key]?.label ?? key}</th>
@@ -441,10 +445,10 @@ export default function DcuProcessMonitoring() {
                       </thead>
                       <tbody>
                         {historyRows.map((row, idx) => (
-                          <tr key={row.elapsed_minutes} className={idx === 0 ? 'bg-indigo-50' : ''}>
-                            <td className={`px-1.5 py-1 font-medium ${idx === 0 ? 'text-indigo-700' : 'text-gray-500'}`}>{row.elapsed_minutes}</td>
+                          <tr key={row.elapsed_minutes} className={idx === 0 ? 'bg-dcu-steel-50 dark:bg-dcu-steel-900/30' : ''}>
+                            <td className={`px-1.5 py-1 font-medium ${idx === 0 ? 'text-dcu-steel-700 dark:text-dcu-steel-400' : 'text-dcu-slate-500 dark:text-dcu-slate-400'}`}>{row.elapsed_minutes}</td>
                             {availableKeys.map((key) => (
-                              <td key={key} className="px-1.5 py-1 text-right text-gray-700">
+                              <td key={key} className="px-1.5 py-1 text-right text-dcu-slate-700 dark:text-dcu-slate-200">
                                 {row.parameters[key] != null ? row.parameters[key].toFixed(2) : '—'}
                               </td>
                             ))}
@@ -459,10 +463,10 @@ export default function DcuProcessMonitoring() {
 
             <div className="space-y-6">
               {activeAssessment ? (
-              <div className="bg-blue-50/50 rounded-lg shadow-sm border border-blue-100 p-6 h-fit">
+              <div className="bg-dcu-steel-50/50 dark:bg-dcu-steel-900/30 rounded-lg shadow-sm border border-dcu-steel-100 dark:border-dcu-steel-800 p-6 h-fit">
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                    <Bot className="text-blue-600" /> Agent Assessment
+                  <h2 className="text-lg font-semibold text-dcu-slate-900 dark:text-dcu-slate-50 flex items-center gap-2">
+                    <Bot className="text-dcu-steel-600 dark:text-dcu-steel-400" /> Agent Assessment
                   </h2>
                   <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${AGENT_STATUS_BADGE[assessmentAlertStatus]}`}>
                     {assessmentAlertStatus}
@@ -471,7 +475,7 @@ export default function DcuProcessMonitoring() {
 
                 {activeAssessment.trigger_type && (
                   <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <span className="text-2xs font-bold text-indigo-600 uppercase tracking-wider bg-indigo-50 border border-indigo-100 rounded px-2 py-1 inline-block">
+                    <span className="text-2xs font-bold text-dcu-steel-600 dark:text-dcu-steel-400 uppercase tracking-wider bg-dcu-steel-50 dark:bg-dcu-steel-900/30 border border-dcu-steel-100 dark:border-dcu-steel-800 rounded px-2 py-1 inline-block">
                       {TRIGGER_LABEL[activeAssessment.trigger_type] ?? activeAssessment.trigger_type}
                     </span>
                     {/* Same honesty signal as Pharma - which path actually
@@ -484,8 +488,8 @@ export default function DcuProcessMonitoring() {
                           : 'This explanation is a deterministic template, not AI-generated.'}
                         className={`text-2xs font-bold uppercase tracking-wider rounded px-2 py-1 inline-flex items-center gap-1 border ${
                           activeAssessment.reasoning_source === 'llm'
-                            ? 'text-purple-700 bg-purple-50 border-purple-100'
-                            : 'text-gray-500 bg-gray-100 border-gray-200'
+                            ? 'text-dcu-steel-700 dark:text-dcu-steel-400 bg-dcu-steel-50 dark:bg-dcu-steel-900/30 border-dcu-steel-100 dark:border-dcu-steel-800'
+                            : 'text-dcu-slate-500 dark:text-dcu-slate-400 bg-dcu-slate-100 dark:bg-dcu-slate-800 border-dcu-slate-200 dark:border-dcu-slate-700'
                         }`}
                       >
                         {activeAssessment.reasoning_source === 'llm' ? <Bot size={11} /> : <Info size={11} />}
@@ -497,83 +501,83 @@ export default function DcuProcessMonitoring() {
 
                 {activeAssessment.urgency && (
                   <div className="mb-4">
-                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Urgency</div>
+                    <div className="text-xs font-bold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider mb-1">Urgency</div>
                     <button
                       type="button"
                       onClick={jumpToRecommendedAction}
                       title="Jump to Recommended Action"
-                      className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide cursor-pointer hover:opacity-90 transition-opacity ${URGENCY_STYLE[activeAssessment.urgency] ?? 'bg-gray-100 text-gray-600'}`}
+                      className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide cursor-pointer hover:opacity-90 transition-opacity ${URGENCY_STYLE[activeAssessment.urgency] ?? 'bg-dcu-slate-100 dark:bg-dcu-slate-800 text-dcu-slate-600 dark:text-dcu-slate-400'}`}
                     >
                       {activeAssessment.urgency}
                     </button>
                   </div>
                 )}
 
-                <div className="mb-4 pt-4 border-t border-blue-100">
-                  <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Current Deviation</div>
-                  <p className="text-sm text-gray-700 leading-relaxed">{activeAssessment.observation}</p>
+                <div className="mb-4 pt-4 border-t border-dcu-steel-100 dark:border-dcu-steel-800">
+                  <div className="text-xs font-bold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider mb-1">Current Deviation</div>
+                  <p className="text-sm text-dcu-slate-700 dark:text-dcu-slate-200 leading-relaxed">{activeAssessment.observation}</p>
                 </div>
 
-                <div className="mb-4 pt-4 border-t border-blue-100">
-                  <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Predicted Deviation</div>
+                <div className="mb-4 pt-4 border-t border-dcu-steel-100 dark:border-dcu-steel-800">
+                  <div className="text-xs font-bold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider mb-1">Predicted Deviation</div>
                   {activeAssessment.predicted_observation ? (
                     <>
-                      <p className="text-sm text-gray-700 leading-relaxed">{activeAssessment.predicted_observation}</p>
+                      <p className="text-sm text-dcu-slate-700 dark:text-dcu-slate-200 leading-relaxed">{activeAssessment.predicted_observation}</p>
                       {activeAssessment.time_to_breach_minutes != null && (
-                        <p className="text-xs text-amber-700 font-semibold mt-1.5">
+                        <p className="text-xs text-dcu-amber-700 dark:text-dcu-amber-400 font-semibold mt-1.5">
                           Estimated time to breach: ~{activeAssessment.time_to_breach_minutes} min
                         </p>
                       )}
                     </>
                   ) : (
-                    <p className="text-sm text-gray-400 italic">No 30-min forecast deviation for this parameter.</p>
+                    <p className="text-sm text-dcu-slate-400 dark:text-dcu-slate-500 italic">No 30-min forecast deviation for this parameter.</p>
                   )}
                   {activeAssessment.operational_impact && (
-                    <p className="text-sm text-gray-600 leading-relaxed mt-2 italic">{activeAssessment.operational_impact}</p>
+                    <p className="text-sm text-dcu-slate-600 dark:text-dcu-slate-400 leading-relaxed mt-2 italic">{activeAssessment.operational_impact}</p>
                   )}
                 </div>
 
                 {activeAssessment.recommended_action && (
                   <div
                     ref={recommendedActionRef}
-                    className={`mb-4 pt-4 border-t border-blue-100 rounded-lg transition-shadow duration-300 ${
-                      highlightRecommendedAction ? '-mx-2 px-2 ring-2 ring-indigo-300' : ''
+                    className={`mb-4 pt-4 border-t border-dcu-steel-100 dark:border-dcu-steel-800 rounded-lg transition-shadow duration-300 ${
+                      highlightRecommendedAction ? '-mx-2 px-2 ring-2 ring-dcu-steel-300' : ''
                     }`}
                   >
-                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Recommended Action</div>
-                    <p className="text-sm text-gray-800 font-medium leading-relaxed whitespace-pre-line">{activeAssessment.recommended_action}</p>
+                    <div className="text-xs font-bold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider mb-1">Recommended Action</div>
+                    <p className="text-sm text-dcu-slate-800 dark:text-dcu-slate-100 font-medium leading-relaxed whitespace-pre-line">{activeAssessment.recommended_action}</p>
                   </div>
                 )}
 
                 {activeAssessment.likely_root_cause && (
-                  <div className="mb-4 pt-4 border-t border-blue-100">
-                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Likely Root Cause</div>
-                    <p className="text-sm text-gray-700 leading-relaxed">{activeAssessment.likely_root_cause}</p>
+                  <div className="mb-4 pt-4 border-t border-dcu-steel-100 dark:border-dcu-steel-800">
+                    <div className="text-xs font-bold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider mb-1">Likely Root Cause</div>
+                    <p className="text-sm text-dcu-slate-700 dark:text-dcu-slate-200 leading-relaxed">{activeAssessment.likely_root_cause}</p>
                   </div>
                 )}
 
                 {activeAssessment.confidence && (
-                  <div className="pt-4 border-t border-blue-100 flex items-center justify-between text-xs">
-                    <span className="font-bold text-gray-400 uppercase tracking-wider">Confidence</span>
-                    <span className={`font-bold ${CONFIDENCE_STYLE[activeAssessment.confidence] ?? 'text-gray-500'}`}>{activeAssessment.confidence}</span>
+                  <div className="pt-4 border-t border-dcu-steel-100 dark:border-dcu-steel-800 flex items-center justify-between text-xs">
+                    <span className="font-bold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider">Confidence</span>
+                    <span className={`font-bold ${CONFIDENCE_STYLE[activeAssessment.confidence] ?? 'text-dcu-slate-500 dark:text-dcu-slate-400'}`}>{activeAssessment.confidence}</span>
                   </div>
                 )}
 
                 {faultAssessment && (
-                  <div className="mt-4 pt-4 border-t border-blue-100">
-                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                      <AlertTriangle size={12} className="text-amber-600" /> ML Fault Classification Alert
+                  <div className="mt-4 pt-4 border-t border-dcu-steel-100 dark:border-dcu-steel-800">
+                    <div className="text-xs font-bold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                      <AlertTriangle size={12} className="text-dcu-amber-600 dark:text-dcu-amber-400" /> ML Fault Classification Alert
                     </div>
-                    <p className="text-sm text-gray-700 leading-relaxed">{faultAssessment.observation}</p>
+                    <p className="text-sm text-dcu-slate-700 dark:text-dcu-slate-200 leading-relaxed">{faultAssessment.observation}</p>
                   </div>
                 )}
               </div>
               ) : (
-                <div className="bg-blue-50/50 rounded-lg shadow-sm border border-blue-100 p-6 h-fit">
-                  <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2 mb-4">
-                    <Info className="text-blue-600" /> What This Means
+                <div className="bg-dcu-steel-50/50 dark:bg-dcu-steel-900/30 rounded-lg shadow-sm border border-dcu-steel-100 dark:border-dcu-steel-800 p-6 h-fit">
+                  <h2 className="text-lg font-semibold text-dcu-slate-900 dark:text-dcu-slate-50 flex items-center gap-2 mb-4">
+                    <Info className="text-dcu-steel-600 dark:text-dcu-steel-400" /> What This Means
                   </h2>
-                  <div className="p-4 rounded-xl border bg-white border-gray-200 text-gray-700">
+                  <div className="p-4 rounded-dcu-card border bg-white dark:bg-dcu-slate-900 border-dcu-slate-200 dark:border-dcu-slate-700 text-dcu-slate-700 dark:text-dcu-slate-200">
                     <p className="text-sm leading-relaxed font-medium">
                       {isDrum
                         ? `${activeCfg?.label ?? activeParamKey} is running close to the Golden Cycle reference${
@@ -583,11 +587,11 @@ export default function DcuProcessMonitoring() {
                     </p>
                   </div>
                   {faultAssessment && (
-                    <div className="mt-4 pt-4 border-t border-blue-100">
-                      <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                        <AlertTriangle size={12} className="text-amber-600" /> ML Fault Classification Alert
+                    <div className="mt-4 pt-4 border-t border-dcu-steel-100 dark:border-dcu-steel-800">
+                      <div className="text-xs font-bold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                        <AlertTriangle size={12} className="text-dcu-amber-600 dark:text-dcu-amber-400" /> ML Fault Classification Alert
                       </div>
-                      <p className="text-sm text-gray-700 leading-relaxed">{faultAssessment.observation}</p>
+                      <p className="text-sm text-dcu-slate-700 dark:text-dcu-slate-200 leading-relaxed">{faultAssessment.observation}</p>
                     </div>
                   )}
                 </div>

@@ -239,26 +239,26 @@ export default function ReviewDesk() {
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-2 border-b border-gray-200 pb-3">
+      <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-2 border-b border-gray-200 dark:border-gray-700 pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded text-2xs font-extrabold uppercase bg-indigo-50 text-indigo-600 border border-indigo-200 tracking-wider">
+            <span className="px-2 py-0.5 rounded text-2xs font-extrabold uppercase bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 tracking-wider">
               AI Inbox
             </span>
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 mt-1.5 flex items-center gap-2">
-            <Inbox className="text-indigo-500" /> Recommendation Inbox
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-1.5 flex items-center gap-2">
+            <Inbox className="text-indigo-500 dark:text-indigo-400" /> Recommendation Inbox
           </h1>
-          <p className="text-sm text-gray-500 mt-0.5">
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
             Centralized hub for tracking and acting on AI-generated recommendations.
           </p>
         </div>
         <div className="mt-4 md:mt-0">
           <button
             onClick={() => setShowHistoryModal(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg text-sm font-bold shadow-sm hover:bg-gray-50 transition-colors"
+            className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm font-bold shadow-sm hover:bg-gray-50 hover:dark:bg-gray-800 transition-colors"
           >
-            <Clock size={16} className="text-gray-400" /> View History
+            <Clock size={16} className="text-gray-400 dark:text-gray-500" /> View History
           </button>
         </div>
       </div>
@@ -266,19 +266,19 @@ export default function ReviewDesk() {
       {/* KPI Cards Row - now the primary filter control, click to filter the log below */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
         <KPICard
-          title="New" value={kpiNew} icon={<Zap />} color="text-indigo-600" bg="bg-indigo-50"
+          title="New" value={kpiNew} icon={<Zap />} color="text-indigo-600 dark:text-indigo-400" bg="bg-indigo-50 dark:bg-indigo-900/30"
           isActive={activeCardFilter === 'New'} onClick={() => toggleCardFilter('New')}
         />
         <KPICard
-          title="Acknowledged" value={kpiAck} icon={<CheckCircle2 />} color="text-emerald-600" bg="bg-emerald-50"
+          title="Acknowledged" value={kpiAck} icon={<CheckCircle2 />} color="text-emerald-600 dark:text-emerald-400" bg="bg-emerald-50 dark:bg-emerald-900/30"
           isActive={activeCardFilter === 'Acknowledged'} onClick={() => toggleCardFilter('Acknowledged')}
         />
         <KPICard
-          title="Rejected" value={kpiRej} icon={<XCircle />} color="text-rose-600" bg="bg-rose-50"
+          title="Rejected" value={kpiRej} icon={<XCircle />} color="text-rose-600 dark:text-rose-400" bg="bg-rose-50 dark:bg-rose-900/30"
           isActive={activeCardFilter === 'Rejected'} onClick={() => toggleCardFilter('Rejected')}
         />
         <KPICard
-          title="Resolved" value={kpiResolved} icon={<Activity />} color="text-teal-600" bg="bg-teal-50"
+          title="Resolved" value={kpiResolved} icon={<Activity />} color="text-teal-600 dark:text-teal-400" bg="bg-teal-50 dark:bg-teal-900/30"
           isActive={activeCardFilter === 'Resolved'} onClick={() => toggleCardFilter('Resolved')}
         />
         <CriticalAttentionCard
@@ -291,8 +291,8 @@ export default function ReviewDesk() {
       </div>
 
       {/* Local Filters */}
-      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between border-b border-gray-100 pb-2">
-        <div className="flex items-center gap-2 text-sm text-gray-400 font-bold shrink-0">
+      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-2">
+        <div className="flex items-center gap-2 text-sm text-gray-400 dark:text-gray-500 font-bold shrink-0">
           <Filter size={14} /> FILTERS
         </div>
 
@@ -300,7 +300,7 @@ export default function ReviewDesk() {
           <select
             value={filterPriority}
             onChange={(e) => setFilterPriority(e.target.value)}
-            className="bg-gray-50 border border-gray-200 text-xs text-gray-700 rounded-md px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer font-bold"
+            className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs text-gray-700 dark:text-gray-300 rounded-md px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:dark:ring-indigo-600 cursor-pointer font-bold"
           >
             <option value="All">All Priorities</option>
             <option value="Critical">Critical</option>
@@ -311,7 +311,7 @@ export default function ReviewDesk() {
           <select
             value={filterSource}
             onChange={(e) => setFilterSource(e.target.value)}
-            className="bg-gray-50 border border-gray-200 text-xs text-gray-700 rounded-md px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer font-bold shrink-0"
+            className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs text-gray-700 dark:text-gray-300 rounded-md px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:dark:ring-indigo-600 cursor-pointer font-bold shrink-0"
           >
             {uniqueSources.map(s => <option key={s} value={s}>{s === 'All' ? 'All Sources' : s}</option>)}
           </select>
@@ -321,27 +321,27 @@ export default function ReviewDesk() {
       {/* Main Interface: Full Width List */}
       <div className="flex flex-col gap-4">
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm flex-1 overflow-hidden flex flex-col">
-          <div className="px-5 py-4 border-b border-gray-50 flex justify-between items-center flex-wrap gap-2">
-            <h2 className="text-sm font-bold text-gray-800 uppercase tracking-widest flex items-center gap-2">
-              <FileText size={16} className="text-gray-400" /> Recommendation Log
+        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm flex-1 overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-gray-50 dark:border-gray-800 flex justify-between items-center flex-wrap gap-2">
+            <h2 className="text-sm font-bold text-gray-800 dark:text-gray-200 uppercase tracking-widest flex items-center gap-2">
+              <FileText size={16} className="text-gray-400 dark:text-gray-500" /> Recommendation Log
             </h2>
             <div className="flex items-center gap-3">
               {activeCardFilter && (
-                <span className="text-2xs font-bold text-gray-500">
+                <span className="text-2xs font-bold text-gray-500 dark:text-gray-400">
                   Showing: {CARD_LABELS[activeCardFilter]}
                   <button
                     onClick={() => setActiveCardFilter(null)}
-                    className="ml-2 text-indigo-600 hover:text-indigo-800 normal-case font-bold"
+                    className="ml-2 text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 hover:dark:text-indigo-300 normal-case font-bold"
                   >
                     Show All ×
                   </button>
                 </span>
               )}
-              <span className="text-2xs font-bold text-gray-400">
+              <span className="text-2xs font-bold text-gray-400 dark:text-gray-500">
                 {filteredRecs.length} items
                 {!activeCardFilter && recommendations.length > visibleRecs.length && (
-                  <span className="font-semibold normal-case text-gray-400"> · {recommendations.length - visibleRecs.length} older in History</span>
+                  <span className="font-semibold normal-case text-gray-400 dark:text-gray-500"> · {recommendations.length - visibleRecs.length} older in History</span>
                 )}
               </span>
             </div>
@@ -350,18 +350,18 @@ export default function ReviewDesk() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-gray-100 text-gray-400">
+                <tr className="border-b border-gray-100 dark:border-gray-800 text-gray-400 dark:text-gray-500">
                   <th className="px-5 py-3 text-2xs font-bold uppercase tracking-wider">ID & Time</th>
-                  <th className="px-4 py-3 text-2xs font-bold text-gray-400 uppercase tracking-wider">Title & Source</th>
-                  <th className="px-4 py-3 text-2xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">Batch ID</th>
-                  <th className="px-4 py-3 text-2xs font-bold text-gray-400 uppercase tracking-wider">Priority</th>
-                  <th className="px-4 py-3 text-2xs font-bold text-gray-400 uppercase tracking-wider">Status</th>
+                  <th className="px-4 py-3 text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Title & Source</th>
+                  <th className="px-4 py-3 text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider whitespace-nowrap">Batch ID</th>
+                  <th className="px-4 py-3 text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Priority</th>
+                  <th className="px-4 py-3 text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody className="divide-y divide-gray-50 dark:divide-gray-800">
                 {filteredRecs.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-8 text-center text-sm font-semibold text-gray-400">
+                    <td colSpan={5} className="px-5 py-8 text-center text-sm font-semibold text-gray-400 dark:text-gray-500">
                       {activeCardFilter
                         ? `No ${CARD_LABELS[activeCardFilter]} alerts recorded.`
                         : visibleRecs.length === 0
@@ -376,30 +376,30 @@ export default function ReviewDesk() {
                       <tr
                         key={rec.id}
                         onClick={() => setActiveRecId(rec.id)}
-                        className={`cursor-pointer transition-all ${isActive ? 'bg-indigo-50/20' : 'hover:bg-gray-50/50'}`}
+                        className={`cursor-pointer transition-all ${isActive ? 'bg-indigo-50/20 dark:bg-indigo-900/30' : 'hover:bg-gray-50/50 hover:dark:bg-gray-800'}`}
                       >
                         <td className="px-5 py-4 align-top whitespace-nowrap">
-                          <div className={`text-xs font-black ${isActive ? 'text-indigo-600' : 'text-gray-700'}`}>{rec.id}</div>
-                          <div className="text-2xs text-gray-400 font-bold mt-0.5">{rec.timestamp}</div>
+                          <div className={`text-xs font-black ${isActive ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-700 dark:text-gray-300'}`}>{rec.id}</div>
+                          <div className="text-2xs text-gray-400 dark:text-gray-500 font-bold mt-0.5">{rec.timestamp}</div>
                         </td>
                         <td className="px-4 py-4 align-top">
                           <div className="flex items-center gap-2">
-                            <div className="text-sm font-bold text-gray-800">{rec.title}</div>
+                            <div className="text-sm font-bold text-gray-800 dark:text-gray-200">{rec.title}</div>
                             {rec.priority === 'Critical' && rec.status === 'New' && (
-                              <span className="inline-flex px-1.5 py-0.5 rounded text-2xs font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
+                              <span className="inline-flex px-1.5 py-0.5 rounded text-2xs font-black uppercase tracking-wider bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
                                 Critical
                               </span>
                             )}
                             {isOverdue(rec) && (
-                              <span className="inline-flex px-1.5 py-0.5 rounded text-2xs font-black uppercase tracking-wider bg-orange-100 text-orange-700 border border-orange-200">
+                              <span className="inline-flex px-1.5 py-0.5 rounded text-2xs font-black uppercase tracking-wider bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
                                 Overdue
                               </span>
                             )}
                           </div>
-                          <div className="text-2xs text-gray-500 font-bold mt-1 max-w-[225px] truncate">{rec.source}</div>
+                          <div className="text-2xs text-gray-500 dark:text-gray-400 font-bold mt-1 max-w-[225px] truncate">{rec.source}</div>
                         </td>
                         <td className="px-4 py-4 align-top whitespace-nowrap">
-                          <div className="text-xs font-bold text-gray-500">
+                          <div className="text-xs font-bold text-gray-500 dark:text-gray-400">
                             {rec.batchId}
                           </div>
                         </td>
@@ -423,13 +423,13 @@ export default function ReviewDesk() {
 
       {/* Recommendation Preview Modal */}
       {activeRec && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white/70 backdrop-blur-[2px]" onClick={() => setActiveRecId(null)}>
-          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl border border-gray-200 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full max-w-2xl flex flex-col max-h-full overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5" onClick={(e) => e.stopPropagation()}>
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 shrink-0">
-              <h2 className="text-sm font-bold text-gray-800 uppercase tracking-widest flex items-center gap-2">
-                <Info size={16} className="text-indigo-500" /> Recommendation Preview
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white/70 dark:bg-gray-900 backdrop-blur-[2px]" onClick={() => setActiveRecId(null)}>
+          <div role="dialog" aria-modal="true" className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full max-w-2xl flex flex-col max-h-full overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-800 shrink-0">
+              <h2 className="text-sm font-bold text-gray-800 dark:text-gray-200 uppercase tracking-widest flex items-center gap-2">
+                <Info size={16} className="text-indigo-500 dark:text-indigo-400" /> Recommendation Preview
               </h2>
-              <button onClick={() => setActiveRecId(null)} className="p-1 hover:bg-gray-200 rounded-md text-gray-500 transition-colors">
+              <button onClick={() => setActiveRecId(null)} className="p-1 hover:bg-gray-200 hover:dark:bg-gray-700 rounded-md text-gray-500 dark:text-gray-400 transition-colors">
                 <XCircle size={18} />
               </button>
             </div>
@@ -437,65 +437,65 @@ export default function ReviewDesk() {
             <div className="p-6 overflow-y-auto flex-1 space-y-6">
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100 uppercase tracking-wider">{activeRec.source}</span>
+                  <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-0.5 rounded border border-indigo-100 dark:border-indigo-800 uppercase tracking-wider">{activeRec.source}</span>
                   <div className="flex items-center gap-2">
                     <Badge type="priority" value={activeRec.priority} />
                     <Badge type="status" value={activeRec.status} />
                   </div>
                 </div>
-                <h3 className="text-xl font-black text-gray-900 leading-tight">{activeRec.title}</h3>
-                <div className="text-sm text-gray-500 font-bold mt-1.5 flex items-center gap-2">
-                  <span className="bg-gray-100 px-2 py-0.5 rounded border border-gray-200 text-gray-700">Batch: {activeRec.batchId}</span>
+                <h3 className="text-xl font-black text-gray-900 dark:text-gray-100 leading-tight">{activeRec.title}</h3>
+                <div className="text-sm text-gray-500 dark:text-gray-400 font-bold mt-1.5 flex items-center gap-2">
+                  <span className="bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300">Batch: {activeRec.batchId}</span>
                 </div>
               </div>
 
               {/* Metadata Grid */}
-              <div className="grid grid-cols-2 gap-4 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
+              <div className="grid grid-cols-2 gap-4 bg-gray-50/50 dark:bg-gray-800 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
                 <div>
-                  <span className="text-2xs font-bold text-gray-400 uppercase tracking-widest block mb-1">Created</span>
-                  <p className="text-sm font-bold text-gray-800">{activeRec.timestamp}</p>
+                  <span className="text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Created</span>
+                  <p className="text-sm font-bold text-gray-800 dark:text-gray-200">{activeRec.timestamp}</p>
                 </div>
                 <div>
-                  <span className="text-2xs font-bold text-gray-400 uppercase tracking-widest block mb-1">Pending Duration</span>
-                  <p className="text-sm font-bold text-gray-800">
+                  <span className="text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Pending Duration</span>
+                  <p className="text-sm font-bold text-gray-800 dark:text-gray-200">
                     {formatDuration(activeRec.createdDate, activeRec.resolvedDate)}
-                    {!activeRec.resolvedDate && <span className="ml-1.5 font-semibold text-amber-600 text-xs">(ongoing)</span>}
+                    {!activeRec.resolvedDate && <span className="ml-1.5 font-semibold text-amber-600 dark:text-amber-400 text-xs">(ongoing)</span>}
                   </p>
                 </div>
               </div>
 
               <div>
-                <span className="text-2xs font-bold text-gray-400 uppercase tracking-widest block mb-1.5">Description</span>
-                <div className="text-sm text-gray-700 leading-relaxed font-medium bg-indigo-50/30 p-4 rounded-xl border border-indigo-100/50">
+                <span className="text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1.5">Description</span>
+                <div className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed font-medium bg-indigo-50/30 dark:bg-indigo-900/30 p-4 rounded-xl border border-indigo-100/50 dark:border-indigo-800">
                   <p>{activeRec.description}</p>
                 </div>
               </div>
 
               <div>
-                <span className="text-2xs font-bold text-gray-400 uppercase tracking-widest block mb-1.5">Reasoning</span>
-                <div className="text-sm text-gray-700 leading-relaxed font-medium bg-slate-50 p-4 rounded-xl border border-gray-100">
+                <span className="text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1.5">Reasoning</span>
+                <div className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed font-medium bg-slate-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
                   <p>{activeRec.reasoning}</p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-gray-50 p-4 rounded-xl border border-gray-100">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
                 <div>
-                  <span className="text-2xs font-bold text-gray-400 uppercase tracking-widest block mb-1.5">Suggested Action</span>
-                  <p className="text-sm text-gray-900 leading-relaxed font-bold whitespace-pre-line">{activeRec.suggestedAction}</p>
+                  <span className="text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1.5">Suggested Action</span>
+                  <p className="text-sm text-gray-900 dark:text-gray-100 leading-relaxed font-bold whitespace-pre-line">{activeRec.suggestedAction}</p>
                 </div>
                 <div>
-                  <span className="text-2xs font-bold text-gray-400 uppercase tracking-widest block mb-1.5">Expected Benefit</span>
-                  <p className="text-sm text-emerald-700 leading-relaxed font-bold">{activeRec.expectedBenefit}</p>
+                  <span className="text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1.5">Expected Benefit</span>
+                  <p className="text-sm text-emerald-700 dark:text-emerald-400 leading-relaxed font-bold">{activeRec.expectedBenefit}</p>
                 </div>
               </div>
             </div>
 
-            <div className="p-5 border-t border-gray-100 bg-gray-50 flex gap-3 shrink-0">
+            <div className="p-5 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800 flex gap-3 shrink-0">
               <button
                 onClick={() => handleAction(activeRec.id, 'Acknowledged')}
                 disabled={activeRec.status === 'Acknowledged'}
                 className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-bold transition-colors ${activeRec.status === 'Acknowledged'
-                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                  ? 'bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed'
                   : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm'
                   }`}
               >
@@ -505,8 +505,8 @@ export default function ReviewDesk() {
                 onClick={() => handleAction(activeRec.id, 'Rejected')}
                 disabled={activeRec.status === 'Rejected'}
                 className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-bold transition-colors ${activeRec.status === 'Rejected'
-                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                  : 'bg-white text-rose-600 border border-rose-200 hover:bg-rose-50 shadow-sm'
+                  ? 'bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                  : 'bg-white dark:bg-gray-900 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 hover:bg-rose-50 hover:dark:bg-rose-900/30 shadow-sm'
                   }`}
               >
                 {activeRec.status === 'Rejected' ? 'Already Rejected' : 'Reject'}
@@ -522,39 +522,39 @@ export default function ReviewDesk() {
           generated shows up here, since alert_registry never deletes one -
           it only changes status. */}
       {showHistoryModal && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white/70 backdrop-blur-[2px]" onClick={() => setShowHistoryModal(false)}>
-          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl border border-gray-200 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full max-w-2xl flex flex-col max-h-full overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5" onClick={(e) => e.stopPropagation()}>
-            <div className="px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 shrink-0">
-              <h2 className="text-sm font-bold text-gray-800 uppercase tracking-widest flex items-center gap-2">
-                <Activity size={16} className="text-teal-500" /> Alert History
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white/70 dark:bg-gray-900 backdrop-blur-[2px]" onClick={() => setShowHistoryModal(false)}>
+          <div role="dialog" aria-modal="true" className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full max-w-2xl flex flex-col max-h-full overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5" onClick={(e) => e.stopPropagation()}>
+            <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-800 shrink-0">
+              <h2 className="text-sm font-bold text-gray-800 dark:text-gray-200 uppercase tracking-widest flex items-center gap-2">
+                <Activity size={16} className="text-teal-500 dark:text-teal-400" /> Alert History
               </h2>
-              <button onClick={() => setShowHistoryModal(false)} className="p-1 hover:bg-gray-200 rounded-md text-gray-500 transition-colors">
+              <button onClick={() => setShowHistoryModal(false)} className="p-1 hover:bg-gray-200 hover:dark:bg-gray-700 rounded-md text-gray-500 dark:text-gray-400 transition-colors">
                 <XCircle size={18} />
               </button>
             </div>
 
             <div className="overflow-y-auto overflow-x-auto flex-1">
               {recommendations.length === 0 ? (
-                <p className="text-sm text-gray-400 text-center py-8">No alerts recorded yet.</p>
+                <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-8">No alerts recorded yet.</p>
               ) : (
                 <table className="w-full text-left border-collapse">
-                  <thead className="sticky top-0 bg-white">
-                    <tr className="border-b border-gray-100 text-gray-400">
+                  <thead className="sticky top-0 bg-white dark:bg-gray-900">
+                    <tr className="border-b border-gray-100 dark:border-gray-800 text-gray-400 dark:text-gray-500">
                       <th className="px-5 py-3 text-2xs font-bold uppercase tracking-wider whitespace-nowrap">Time</th>
                       <th className="px-4 py-3 text-2xs font-bold uppercase tracking-wider">Title</th>
                       <th className="px-4 py-3 text-2xs font-bold uppercase tracking-wider whitespace-nowrap">Batch</th>
                       <th className="px-5 py-3 text-2xs font-bold uppercase tracking-wider">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-50">
+                  <tbody className="divide-y divide-gray-50 dark:divide-gray-800">
                     {recommendations.map((rec) => (
-                      <tr key={rec.id} className="hover:bg-gray-50/50">
+                      <tr key={rec.id} className="hover:bg-gray-50/50 hover:dark:bg-gray-800">
                         <td className="px-5 py-3 align-top whitespace-nowrap">
-                          <div className="text-xs font-bold text-gray-700">{rec.timestamp}</div>
-                          <div className="text-2xs text-gray-400">{new Date(rec.createdDate).toLocaleDateString()}</div>
+                          <div className="text-xs font-bold text-gray-700 dark:text-gray-300">{rec.timestamp}</div>
+                          <div className="text-2xs text-gray-400 dark:text-gray-500">{new Date(rec.createdDate).toLocaleDateString()}</div>
                         </td>
-                        <td className="px-4 py-3 align-top text-sm text-gray-800 font-medium max-w-[293px] truncate">{rec.title}</td>
-                        <td className="px-4 py-3 align-top whitespace-nowrap text-xs font-bold text-gray-500">{rec.batchId}</td>
+                        <td className="px-4 py-3 align-top text-sm text-gray-800 dark:text-gray-200 font-medium max-w-[293px] truncate">{rec.title}</td>
+                        <td className="px-4 py-3 align-top whitespace-nowrap text-xs font-bold text-gray-500 dark:text-gray-400">{rec.batchId}</td>
                         <td className="px-5 py-3 align-top">
                           <Badge type="status" value={rec.status} />
                         </td>
@@ -580,16 +580,16 @@ function KPICard({ title, value, icon, color, bg, isActive, onClick }: {
   return (
     <button
       onClick={onClick}
-      className={`text-left bg-white rounded-xl border shadow-sm p-4 flex items-center gap-3 transition-all hover:shadow-md ${
-        isActive ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-gray-100 hover:border-gray-200'
+      className={`text-left bg-white dark:bg-gray-900 rounded-xl border shadow-sm p-4 flex items-center gap-3 transition-all hover:shadow-md ${
+        isActive ? 'border-indigo-400 dark:border-indigo-700 ring-2 ring-indigo-100 dark:ring-indigo-900/40' : 'border-gray-100 dark:border-gray-800 hover:border-gray-200 hover:dark:border-gray-700'
       }`}
     >
       <div className={`p-2.5 rounded-lg ${bg} ${color}`}>
         {React.cloneElement(icon as React.ReactElement, { size: 18 })}
       </div>
       <div>
-        <p className="text-xl font-black text-gray-900 leading-none">{value}</p>
-        <p className="text-2xs text-gray-500 font-bold uppercase tracking-wider leading-tight mt-1">{title}</p>
+        <p className="text-xl font-black text-gray-900 dark:text-gray-100 leading-none">{value}</p>
+        <p className="text-2xs text-gray-500 dark:text-gray-400 font-bold uppercase tracking-wider leading-tight mt-1">{title}</p>
       </div>
     </button>
   );
@@ -602,28 +602,28 @@ function CriticalAttentionCard({ criticalOpen, overdueCritical, oldestPending, i
   return (
     <button
       onClick={onClick}
-      className={`text-left bg-white rounded-xl border shadow-sm p-4 transition-all hover:shadow-md ${
-        isActive ? 'border-orange-400 ring-2 ring-orange-100' : 'border-gray-100 hover:border-gray-200'
+      className={`text-left bg-white dark:bg-gray-900 rounded-xl border shadow-sm p-4 transition-all hover:shadow-md ${
+        isActive ? 'border-orange-400 dark:border-orange-700 ring-2 ring-orange-100 dark:ring-orange-900/40' : 'border-gray-100 dark:border-gray-800 hover:border-gray-200 hover:dark:border-gray-700'
       }`}
     >
       <div className="flex items-center gap-2 mb-3">
-        <div className="p-2 rounded-lg bg-orange-50 text-orange-600">
+        <div className="p-2 rounded-lg bg-orange-50 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400">
           <AlertTriangle size={18} />
         </div>
-        <p className="text-2xs text-gray-500 font-bold uppercase tracking-wider leading-tight">Critical Attention</p>
+        <p className="text-2xs text-gray-500 dark:text-gray-400 font-bold uppercase tracking-wider leading-tight">Critical Attention</p>
       </div>
       <div className="space-y-2">
         <div className="flex justify-between items-center">
-          <span className="text-2xs text-gray-500 font-semibold uppercase tracking-wide">Critical Open</span>
-          <span className="text-base font-black text-rose-600">{criticalOpen}</span>
+          <span className="text-2xs text-gray-500 dark:text-gray-400 font-semibold uppercase tracking-wide">Critical Open</span>
+          <span className="text-base font-black text-rose-600 dark:text-rose-400">{criticalOpen}</span>
         </div>
         <div className="flex justify-between items-center">
-          <span className="text-2xs text-gray-500 font-semibold uppercase tracking-wide">Overdue Critical</span>
-          <span className="text-base font-black text-orange-600">{overdueCritical}</span>
+          <span className="text-2xs text-gray-500 dark:text-gray-400 font-semibold uppercase tracking-wide">Overdue Critical</span>
+          <span className="text-base font-black text-orange-600 dark:text-orange-400">{overdueCritical}</span>
         </div>
         <div className="flex justify-between items-center">
-          <span className="text-2xs text-gray-500 font-semibold uppercase tracking-wide">Oldest Pending</span>
-          <span className="text-base font-black text-gray-700">{oldestPending}</span>
+          <span className="text-2xs text-gray-500 dark:text-gray-400 font-semibold uppercase tracking-wide">Oldest Pending</span>
+          <span className="text-base font-black text-gray-700 dark:text-gray-300">{oldestPending}</span>
         </div>
       </div>
     </button>
@@ -634,14 +634,14 @@ function Badge({ type, value }: { type: 'priority' | 'status', value: string }) 
   let styles = '';
 
   if (type === 'priority') {
-    if (value === 'Critical') styles = 'bg-rose-100 text-rose-800 border-rose-200';
-    else if (value === 'Medium') styles = 'bg-amber-100 text-amber-800 border-amber-200';
-    else styles = 'bg-gray-100 text-gray-600 border-gray-200';
+    if (value === 'Critical') styles = 'bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800';
+    else if (value === 'Medium') styles = 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800';
+    else styles = 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700';
   } else {
-    if (value === 'New') styles = 'bg-blue-100 text-blue-800 border-blue-200 font-black';
-    else if (value === 'Acknowledged') styles = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    else if (value === 'Rejected') styles = 'bg-gray-100 text-gray-500 border-gray-200';
-    else if (value === 'Resolved') styles = 'bg-teal-50 text-teal-700 border-teal-200';
+    if (value === 'New') styles = 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800 font-black';
+    else if (value === 'Acknowledged') styles = 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
+    else if (value === 'Rejected') styles = 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700';
+    else if (value === 'Resolved') styles = 'bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 border-teal-200 dark:border-teal-800';
   }
 
   return (

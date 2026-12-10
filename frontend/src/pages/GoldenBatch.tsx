@@ -183,7 +183,7 @@ export default function GoldenBatch() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto flex flex-col items-center justify-center h-96 gap-3 text-gray-500">
+      <div className="max-w-7xl mx-auto flex flex-col items-center justify-center h-96 gap-3 text-gray-500 dark:text-gray-400">
         <Loader2 className="animate-spin" size={28} />
         <p className="text-sm font-medium">Loading the golden batch record…</p>
       </div>
@@ -193,11 +193,11 @@ export default function GoldenBatch() {
   if (error || !summary || !timeline || !kpis) {
     return (
       <div className="max-w-7xl mx-auto">
-        <div className="bg-red-50 border border-red-200 rounded-xl p-6 flex items-start gap-3">
-          <AlertTriangle className="text-red-500 mt-0.5 shrink-0" size={20} />
+        <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl p-6 flex items-start gap-3">
+          <AlertTriangle className="text-red-500 dark:text-red-400 mt-0.5 shrink-0" size={20} />
           <div>
-            <h2 className="text-sm font-bold text-red-800">Could not load the golden batch</h2>
-            <p className="text-xs text-red-700 mt-1 leading-relaxed">{error ?? 'Unknown error'}</p>
+            <h2 className="text-sm font-bold text-red-800 dark:text-red-300">Could not load the golden batch</h2>
+            <p className="text-xs text-red-700 dark:text-red-400 mt-1 leading-relaxed">{error ?? 'Unknown error'}</p>
           </div>
         </div>
       </div>
@@ -243,37 +243,37 @@ export default function GoldenBatch() {
     {
       label: 'Yield', value: `${kpis.yield_pct.toFixed(1)}%`,
       detail: `${kpis.actual_output_kg.toFixed(1)} / ${kpis.theoretical_output_kg.toFixed(0)} kg`,
-      icon: <Activity className="h-5 w-5 text-emerald-600" />, color: 'bg-emerald-50',
+      icon: <Activity className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />, color: 'bg-emerald-50 dark:bg-emerald-900/30',
     },
     {
       label: 'Quality Score', value: `${kpis.quality_score_pct.toFixed(1)}%`,
       detail: `Assay: ${kpis.assay_pct.toFixed(1)}%`,
-      icon: <ShieldCheck className="h-5 w-5 text-rose-600" />, color: 'bg-rose-50',
+      icon: <ShieldCheck className="h-5 w-5 text-rose-600 dark:text-rose-400" />, color: 'bg-rose-50 dark:bg-rose-900/30',
     },
-    { label: 'Cycle Time', value: durationHrs, icon: <Clock className="h-5 w-5 text-blue-600" />, color: 'bg-blue-50' },
+    { label: 'Cycle Time', value: durationHrs, icon: <Clock className="h-5 w-5 text-blue-600 dark:text-blue-400" />, color: 'bg-blue-50 dark:bg-blue-900/30' },
     {
       label: 'Specific Energy Consumption', value: `${kpis.sec_kwh_per_kg.toFixed(2)} kWh/kg`,
-      icon: <Flame className="h-5 w-5 text-orange-600" />, color: 'bg-orange-50',
+      icon: <Flame className="h-5 w-5 text-orange-600 dark:text-orange-400" />, color: 'bg-orange-50 dark:bg-orange-900/30',
     },
-    { label: 'OEE', value: `${kpis.oee_pct.toFixed(1)}%`, icon: <Activity className="h-5 w-5 text-indigo-600" />, color: 'bg-indigo-50' },
+    { label: 'OEE', value: `${kpis.oee_pct.toFixed(1)}%`, icon: <Activity className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />, color: 'bg-indigo-50 dark:bg-indigo-900/30' },
   ];
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       {/* Page Header */}
-      <div className="flex justify-between items-end border-b border-gray-200 pb-4 mb-6">
+      <div className="flex justify-between items-end border-b border-gray-200 dark:border-gray-700 pb-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Award className="h-6 w-6 text-teal-600" /> Golden Batch Reference Profile
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+            <Award className="h-6 w-6 text-teal-600 dark:text-teal-400" /> Golden Batch Reference Profile
           </h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
             Real recorded benchmark for Paracetamol 500mg — the only product with a generated golden batch today
           </p>
         </div>
         <div className="flex gap-4 items-center">
           <div className="text-right">
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Active Golden Batch</div>
-            <div className="text-sm font-bold text-slate-800 font-mono">{summary.batch_id}</div>
+            <div className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Active Golden Batch</div>
+            <div className="text-sm font-bold text-slate-800 dark:text-gray-200 font-mono">{summary.batch_id}</div>
           </div>
         </div>
       </div>
@@ -283,67 +283,67 @@ export default function GoldenBatch() {
         <div className="lg:col-span-7 space-y-6">
 
           {/* Section: Golden Batch Reference Summary */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 transition-shadow hover:shadow-md">
+          <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 transition-shadow hover:shadow-md">
             <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 bg-blue-50 rounded-lg text-blue-600">
+              <div className="p-2 bg-blue-50 dark:bg-blue-900/30 rounded-lg text-blue-600 dark:text-blue-400">
                 <FileText className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 text-lg">Golden Batch Reference Summary</h3>
-                <p className="text-xs text-gray-500">Real record metadata from the generated dataset</p>
+                <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-lg">Golden Batch Reference Summary</h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Real record metadata from the generated dataset</p>
               </div>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-2">
               <div>
-                <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider">Golden Batch ID</span>
-                <span className="text-sm font-bold text-slate-800 font-mono mt-0.5 block">{summary.batch_id}</span>
+                <span className="block text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Golden Batch ID</span>
+                <span className="text-sm font-bold text-slate-800 dark:text-gray-200 font-mono mt-0.5 block">{summary.batch_id}</span>
               </div>
               <div>
-                <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider">Plant Facility</span>
-                <span className="text-sm font-semibold text-slate-700 mt-0.5 block">{summary.plant}</span>
+                <span className="block text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Plant Facility</span>
+                <span className="text-sm font-semibold text-slate-700 dark:text-gray-300 mt-0.5 block">{summary.plant}</span>
               </div>
               <div>
-                <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider">Product</span>
-                <span className="text-sm font-semibold text-slate-700 mt-0.5 block">{summary.product}</span>
+                <span className="block text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Product</span>
+                <span className="text-sm font-semibold text-slate-700 dark:text-gray-300 mt-0.5 block">{summary.product}</span>
               </div>
               <div>
-                <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider">Manufacturing Date</span>
-                <span className="text-sm font-semibold text-slate-700 mt-0.5 block flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5 text-gray-400" /> {manufacturingDate}
+                <span className="block text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Manufacturing Date</span>
+                <span className="text-sm font-semibold text-slate-700 dark:text-gray-300 mt-0.5 block flex items-center gap-1">
+                  <Calendar className="h-3.5 w-3.5 text-gray-400 dark:text-gray-500" /> {manufacturingDate}
                 </span>
               </div>
               <div>
-                <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider">Batch Duration</span>
-                <span className="text-sm font-semibold text-slate-700 mt-0.5 block flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5 text-gray-400" /> {durationHrs}
+                <span className="block text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Batch Duration</span>
+                <span className="text-sm font-semibold text-slate-700 dark:text-gray-300 mt-0.5 block flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5 text-gray-400 dark:text-gray-500" /> {durationHrs}
                 </span>
               </div>
               <div>
-                <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                <span className="block text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                   Overall Performance Score (OEE)
                 </span>
-                <span className="text-sm font-bold text-teal-600 mt-0.5 block">{kpis.oee_pct.toFixed(1)}%</span>
+                <span className="text-sm font-bold text-teal-600 dark:text-teal-400 mt-0.5 block">{kpis.oee_pct.toFixed(1)}%</span>
               </div>
             </div>
           </div>
 
           {/* Section: Optimal Process Parameters */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 transition-shadow hover:shadow-md">
+          <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 transition-shadow hover:shadow-md">
             <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 bg-indigo-50 rounded-lg text-indigo-600">
+              <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg text-indigo-600 dark:text-indigo-400">
                 <Activity className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 text-lg">Optimal Process Parameters</h3>
-                <p className="text-xs text-gray-500">Average recorded value and real observed range from the golden batch's own timeline</p>
+                <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-lg">Optimal Process Parameters</h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Average recorded value and real observed range from the golden batch's own timeline</p>
               </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-100 text-sm">
+              <table className="min-w-full divide-y divide-gray-100 dark:divide-gray-800 text-sm">
                 <thead>
-                  <tr className="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <tr className="text-left text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                     <th className="py-2.5">Parameter Name</th>
                     <th className="py-2.5 text-right">Optimal Value</th>
                     <th className="py-2.5 text-right">Observed Range</th>
@@ -353,24 +353,24 @@ export default function GoldenBatch() {
                         title={PROCESS_CRITICALITY_TOOLTIP}
                       >
                         Process Criticality
-                        <Info className="h-3 w-3 text-gray-400" />
+                        <Info className="h-3 w-3 text-gray-400 dark:text-gray-500" />
                       </span>
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50 text-gray-700">
+                <tbody className="divide-y divide-gray-50 dark:divide-gray-800 text-gray-700 dark:text-gray-300">
                   {optimalParams.map((param) => (
-                    <tr key={param.key} className="hover:bg-slate-50/50">
-                      <td className="py-3 font-medium text-slate-800">{param.name}</td>
-                      <td className="py-3 text-right font-bold text-slate-900">{param.value}</td>
-                      <td className="py-3 text-right text-gray-500 font-mono text-xs">{param.range}</td>
+                    <tr key={param.key} className="hover:bg-slate-50/50 hover:dark:bg-gray-800">
+                      <td className="py-3 font-medium text-slate-800 dark:text-gray-200">{param.name}</td>
+                      <td className="py-3 text-right font-bold text-slate-900 dark:text-gray-100">{param.value}</td>
+                      <td className="py-3 text-right text-gray-500 dark:text-gray-400 font-mono text-xs">{param.range}</td>
                       <td className="py-3 text-right">
                         <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${
                           param.criticality === 'Critical'
-                            ? 'bg-rose-50 text-rose-700 border border-rose-100'
+                            ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-400 border border-rose-100 dark:border-rose-800'
                             : param.criticality === 'High'
-                            ? 'bg-amber-50 text-amber-700 border border-amber-100'
-                            : 'bg-slate-50 text-slate-600 border border-slate-100'
+                            ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-800'
+                            : 'bg-slate-50 dark:bg-gray-800 text-slate-600 dark:text-gray-400 border border-slate-100 dark:border-gray-800'
                         }`}>
                           {param.criticality}
                         </span>
@@ -380,7 +380,7 @@ export default function GoldenBatch() {
                 </tbody>
               </table>
             </div>
-            <p className="text-2xs text-gray-400 mt-3">
+            <p className="text-2xs text-gray-400 dark:text-gray-500 mt-3">
               Process Criticality is predefined engineering metadata, not calculated from this batch's data.
             </p>
           </div>
@@ -391,9 +391,9 @@ export default function GoldenBatch() {
         <div className="lg:col-span-5 space-y-6">
 
           {/* Section: Golden Batch Performance KPIs */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 transition-shadow hover:shadow-md">
-            <h3 className="font-semibold text-gray-900 text-lg mb-4 flex items-center gap-2">
-              <Activity className="h-5 w-5 text-indigo-500" /> Golden Batch Performance KPIs
+          <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 transition-shadow hover:shadow-md">
+            <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-lg mb-4 flex items-center gap-2">
+              <Activity className="h-5 w-5 text-indigo-500 dark:text-indigo-400" /> Golden Batch Performance KPIs
             </h3>
             <div className="grid grid-cols-2 gap-4">
               {performanceKPIs.map((kpi, idx) => {
@@ -402,21 +402,21 @@ export default function GoldenBatch() {
                   <button
                     key={idx}
                     onClick={() => setActiveKPIId(kpiId)}
-                    className="text-left bg-slate-50/50 rounded-xl p-4 border border-slate-100 flex flex-col justify-between hover:bg-white hover:shadow-sm transition-all cursor-pointer hover:ring-2 hover:ring-indigo-100"
+                    className="text-left bg-slate-50/50 dark:bg-gray-800 rounded-xl p-4 border border-slate-100 dark:border-gray-800 flex flex-col justify-between hover:bg-white hover:dark:bg-gray-900 hover:shadow-sm transition-all cursor-pointer hover:ring-2 hover:ring-indigo-100 hover:dark:ring-indigo-900/40"
                   >
-                    <span className="text-xs font-semibold text-gray-500 tracking-wide uppercase">
+                    <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 tracking-wide uppercase">
                       {kpi.label}
                     </span>
                     <div className="flex items-center justify-between gap-2 mt-3">
                       <div className={`p-2 rounded-lg shrink-0 ${kpi.color}`}>
                         {kpi.icon}
                       </div>
-                      <span className="text-lg font-bold text-gray-900">{kpi.value}</span>
+                      <span className="text-lg font-bold text-gray-900 dark:text-gray-100">{kpi.value}</span>
                     </div>
                     {'detail' in kpi && (
-                      <span className="text-2xs font-medium text-gray-400 mt-1">{kpi.detail}</span>
+                      <span className="text-2xs font-medium text-gray-400 dark:text-gray-500 mt-1">{kpi.detail}</span>
                     )}
-                    <span className="text-2xs font-semibold text-indigo-400 mt-2">Click for details</span>
+                    <span className="text-2xs font-semibold text-indigo-400 dark:text-indigo-500 mt-2">Click for details</span>
                   </button>
                 );
               })}
@@ -424,31 +424,31 @@ export default function GoldenBatch() {
           </div>
 
           {/* Section: Why This Batch Was Selected */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 transition-shadow hover:shadow-md">
-            <h3 className="font-semibold text-gray-900 text-lg mb-4 flex items-center">
-              <ShieldCheck className="h-5 w-5 mr-2 text-emerald-600" />
+          <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 transition-shadow hover:shadow-md">
+            <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-lg mb-4 flex items-center">
+              <ShieldCheck className="h-5 w-5 mr-2 text-emerald-600 dark:text-emerald-400" />
               Why This Batch Was Selected
             </h3>
             {goldenBatchReasons.length > 0 ? (
               <div className="space-y-4">
                 {goldenBatchReasons.map((item, index) => (
                   <div key={index} className="flex items-start gap-3">
-                    <div className="p-1 bg-emerald-50 rounded-full text-emerald-600 mt-0.5 flex-shrink-0">
+                    <div className="p-1 bg-emerald-50 dark:bg-emerald-900/30 rounded-full text-emerald-600 dark:text-emerald-400 mt-0.5 flex-shrink-0">
                       <Check className="h-3.5 w-3.5 stroke-[3]" />
                     </div>
                     <div>
-                      <h4 className="text-sm font-semibold text-gray-800">{item.title}</h4>
-                      <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">{item.desc}</p>
+                      <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-200">{item.title}</h4>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">{item.desc}</p>
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-gray-500 dark:text-gray-400">
                 This batch's real KPIs don't yet clear the bar on any tracked strength.
               </p>
             )}
-            <p className="text-2xs text-gray-400 mt-4">
+            <p className="text-2xs text-gray-400 dark:text-gray-500 mt-4">
               This batch is the manufacturing reference because it's excellent and well-controlled overall - not
               necessarily the single best performer on every individual KPI.
             </p>

@@ -93,35 +93,35 @@ export default function AiCopilot() {
     <div className="max-w-5xl mx-auto h-[calc(100vh-8rem)] flex flex-col pt-2">
       <div className="mb-4 flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
-             <Cpu className="text-blue-600" /> AI Manufacturing Copilot
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-3">
+             <Cpu className="text-blue-600 dark:text-blue-400" /> AI Manufacturing Copilot
           </h1>
-          <p className="text-sm text-gray-500 mt-1.5">Natural Language to Manufacturing Insights across all running batches</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1.5">Natural Language to Manufacturing Insights across all running batches</p>
         </div>
         <button
            onClick={handleNewChat}
-           className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold text-gray-700 border border-gray-300 bg-white hover:bg-gray-50 transition-colors shrink-0"
+           className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 hover:bg-gray-50 hover:dark:bg-gray-800 transition-colors shrink-0"
         >
            <MessageSquarePlus size={16} /> New Chat
         </button>
       </div>
 
-      <div className="flex-1 bg-white rounded-lg shadow-sm border border-gray-200 flex flex-col overflow-hidden">
+      <div className="flex-1 bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden">
          <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto p-6 space-y-6">
             {messages.map((chat, idx) => (
                <div key={idx} className={`flex gap-4 ${chat.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
                   {chat.sender === 'ai' && (
-                     <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 shrink-0">
+                     <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center text-blue-700 dark:text-blue-400 shrink-0">
                         <Bot size={18} />
                      </div>
                   )}
                   <div className={`px-5 py-3.5 rounded-2xl max-w-[85%] sm:max-w-[75%] whitespace-pre-wrap text-sm leading-relaxed ${
-                     chat.sender === 'user' ? 'bg-blue-600 text-white rounded-br-sm shadow-sm' : 'bg-gray-50 text-gray-800 border border-gray-100 rounded-bl-sm shadow-sm'
+                     chat.sender === 'user' ? 'bg-blue-600 text-white rounded-br-sm shadow-sm' : 'bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-200 border border-gray-100 dark:border-gray-800 rounded-bl-sm shadow-sm'
                   }`}>
                      {chat.sender === 'ai' ? renderChatText(chat.text) : chat.text}
                   </div>
                   {chat.sender === 'user' && (
-                     <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-600 shrink-0">
+                     <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center text-gray-600 dark:text-gray-400 shrink-0">
                         <User size={18} />
                      </div>
                   )}
@@ -129,21 +129,21 @@ export default function AiCopilot() {
             ))}
             {isSending && !streamingStarted && (
                <div className="flex gap-4 justify-start">
-                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center text-blue-700 dark:text-blue-400 shrink-0">
                      <Bot size={18} />
                   </div>
-                  <div className="px-5 py-3.5 rounded-2xl rounded-bl-sm bg-gray-50 border border-gray-100 shadow-sm text-gray-400">
+                  <div className="px-5 py-3.5 rounded-2xl rounded-bl-sm bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-800 shadow-sm text-gray-400 dark:text-gray-500">
                      <Loader2 size={16} className="animate-spin" />
                   </div>
                </div>
             )}
          </div>
-         <div className="p-4 bg-gray-50 border-t border-gray-200">
-            <div className="flex items-center gap-3 bg-white p-2 rounded-lg border border-gray-300 shadow-sm focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500">
+         <div className="p-4 bg-gray-50 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
+            <div className="flex items-center gap-3 bg-white dark:bg-gray-900 p-2 rounded-lg border border-gray-300 dark:border-gray-600 shadow-sm focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500">
                <input
                   ref={inputRef}
                   type="text"
-                  className="flex-1 bg-transparent px-3 py-1.5 outline-none text-gray-800 text-sm placeholder-gray-400"
+                  className="flex-1 bg-transparent px-3 py-1.5 outline-none text-gray-800 dark:text-gray-200 text-sm placeholder-gray-400 dark:placeholder-gray-500"
                   placeholder="Ask a manufacturing question... (e.g. Any batches in critical state right now?)"
                   value={inputVal}
                   onChange={(e) => setInputVal(e.target.value)}

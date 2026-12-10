@@ -28,9 +28,9 @@ const DRIFTING_PARAMETERS = [
 ];
 
 const STATUS_BADGE: Record<string, string> = {
-  Running: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  Completed: 'bg-gray-100 text-gray-600 border-gray-200',
-  Stopped: 'bg-gray-100 text-gray-600 border-gray-200',
+  Running: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800',
+  Completed: 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700',
+  Stopped: 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700',
 };
 
 export default function Settings() {
@@ -87,21 +87,21 @@ export default function Settings() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
-        <p className="text-sm text-gray-500 mt-1">Create or stop running batches, used by Process Monitoring and KPI Prediction & Deviation.</p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Settings</h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Create or stop running batches, used by Process Monitoring and KPI Prediction & Deviation.</p>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
-        <h2 className="text-sm font-bold text-gray-700 flex items-center gap-2">
-          <Plus size={16} className="text-blue-600" /> Create a Running Batch
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-6 space-y-4">
+        <h2 className="text-sm font-bold text-gray-700 dark:text-gray-300 flex items-center gap-2">
+          <Plus size={16} className="text-blue-600 dark:text-blue-400" /> Create a Running Batch
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="text-xs font-semibold text-gray-500 block mb-1">Plant</label>
+            <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1">Plant</label>
             <select
               value={plant}
               onChange={(e) => setPlant(e.target.value)}
-              className="w-full bg-gray-50 border border-gray-200 text-sm text-gray-700 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               {PLANTS.map((p) => (
                 <option key={p} value={p}>{p}</option>
@@ -109,11 +109,11 @@ export default function Settings() {
             </select>
           </div>
           <div>
-            <label className="text-xs font-semibold text-gray-500 block mb-1">Scenario Profile</label>
+            <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1">Scenario Profile</label>
             <select
               value={scenarioProfile}
               onChange={(e) => setScenarioProfile(e.target.value as 'Normal' | 'Warning' | 'Critical')}
-              className="w-full bg-gray-50 border border-gray-200 text-sm text-gray-700 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               {SCENARIO_PROFILES.map((s) => (
                 <option key={s} value={s}>{s}</option>
@@ -121,12 +121,12 @@ export default function Settings() {
             </select>
           </div>
           <div>
-            <label className="text-xs font-semibold text-gray-500 block mb-1">Drifting Parameter</label>
+            <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1">Drifting Parameter</label>
             <select
               value={driftingParameter}
               onChange={(e) => setDriftingParameter(e.target.value)}
               disabled={scenarioProfile === 'Normal'}
-              className="w-full bg-gray-50 border border-gray-200 text-sm text-gray-700 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {DRIFTING_PARAMETERS.map((d) => (
                 <option key={d.value} value={d.value}>{d.label}</option>
@@ -135,7 +135,7 @@ export default function Settings() {
           </div>
         </div>
 
-        {createError && <p className="text-xs text-red-600">{createError}</p>}
+        {createError && <p className="text-xs text-red-600 dark:text-red-400">{createError}</p>}
 
         <button
           onClick={handleCreate}
@@ -147,32 +147,32 @@ export default function Settings() {
         </button>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
-        <h2 className="text-sm font-bold text-gray-700 mb-4">Running Batches</h2>
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
+        <h2 className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-4">Running Batches</h2>
 
         {loading ? (
-          <p className="text-sm text-gray-500">Loading...</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Loading...</p>
         ) : listError ? (
-          <p className="text-sm text-red-600">{listError}</p>
+          <p className="text-sm text-red-600 dark:text-red-400">{listError}</p>
         ) : runningBatches.length === 0 ? (
-          <p className="text-sm text-gray-500">No running batches right now.</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">No running batches right now.</p>
         ) : (
           <div className="space-y-2">
             {runningBatches.map((b) => (
-              <div key={b.running_batch_id} className="flex items-center justify-between flex-wrap gap-y-2 border border-gray-100 rounded-lg px-4 py-3">
+              <div key={b.running_batch_id} className="flex items-center justify-between flex-wrap gap-y-2 border border-gray-100 dark:border-gray-800 rounded-lg px-4 py-3">
                 <div className="flex items-center gap-3 flex-wrap min-w-0">
-                  <span className="text-sm font-semibold text-gray-800 truncate max-w-[10rem]">{b.running_batch_id}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-2xs font-bold border shrink-0 ${STATUS_BADGE[b.status] ?? 'bg-gray-100 text-gray-600 border-gray-200'}`}>
+                  <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 truncate max-w-[10rem]">{b.running_batch_id}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-2xs font-bold border shrink-0 ${STATUS_BADGE[b.status] ?? 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700'}`}>
                     {b.status}
                   </span>
-                  <span className="text-xs text-gray-500 truncate max-w-[12rem]">{b.scenario_profile}{b.drifting_parameter ? ` · ${b.drifting_parameter}` : ''}</span>
-                  <span className="text-xs text-gray-400 shrink-0">{b.elapsed_minutes} / {b.target_duration_minutes} min</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[12rem]">{b.scenario_profile}{b.drifting_parameter ? ` · ${b.drifting_parameter}` : ''}</span>
+                  <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0">{b.elapsed_minutes} / {b.target_duration_minutes} min</span>
                 </div>
                 {b.status === 'Running' && (
                   <button
                     onClick={() => handleStop(b.running_batch_id)}
                     disabled={stoppingId === b.running_batch_id}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-red-600 border border-red-200 bg-red-50 hover:bg-red-100 transition-colors disabled:opacity-50 shrink-0"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/30 hover:bg-red-100 hover:dark:bg-red-900/40 transition-colors disabled:opacity-50 shrink-0"
                   >
                     <Square size={12} /> Stop
                   </button>

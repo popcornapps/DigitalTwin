@@ -5,8 +5,11 @@ import { Search, Activity, Clock, Package, FlaskConical, XCircle, Loader2, Alert
 import type { ReactNode } from 'react';
 import { KPIInfoModal } from '../../components/KPIInfoModal';
 import { Pagination } from '../../components/Pagination';
+import { DcuSelect } from '../../components/DcuSelect';
 import { DCU_KPI_DEFINITIONS } from '../../lib/dcuKpiDefinitions';
 import { stripUnitPrefix } from '../../lib/dcuFormat';
+import { useTheme } from '../../context/ThemeContext';
+import { getDcuChartPalette } from '../../lib/chartTheme';
 import {
   fetchDcuCycles, fetchDcuCycleDetail, fetchDcuCycleTelemetry, fetchDcuParameterConfig,
   type DcuCycle, type DcuCycleDetail, type DcuGoldenCyclePoint, type DcuParameterConfig,
@@ -21,28 +24,28 @@ const MAX_COMPARE = 4;
 const COMPARE_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'];
 
 const STATUS_STYLES: Record<string, string> = {
-  Running: 'bg-blue-100 text-blue-800',
-  Completed: 'bg-green-100 text-green-800',
+  Running: 'bg-dcu-steel-100 dark:bg-dcu-steel-900/40 text-dcu-steel-800 dark:text-dcu-steel-300',
+  Completed: 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300',
 };
 
 const FAULT_STYLES: Record<string, string> = {
-  Normal: 'bg-emerald-100 text-emerald-800',
+  Normal: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300',
 };
-const DEFAULT_FAULT_STYLE = 'bg-amber-100 text-amber-800';
+const DEFAULT_FAULT_STYLE = 'bg-dcu-amber-100 dark:bg-dcu-amber-900/40 text-dcu-amber-800 dark:text-dcu-amber-300';
 
 function KpiCard({ label, value, icon, color, onClick, hint }: { label: string; value: string; icon: ReactNode; color: string; onClick?: () => void; hint?: string }) {
   const Tag = onClick ? 'button' : 'div';
   return (
     <Tag
       onClick={onClick}
-      className={`text-left bg-slate-50/50 rounded-xl p-4 border border-slate-100 flex flex-col justify-between hover:bg-white hover:shadow-sm transition-all ${onClick ? 'cursor-pointer hover:ring-2 hover:ring-indigo-100' : ''}`}
+      className={`text-left bg-dcu-slate-50/50 dark:bg-dcu-slate-800 rounded-dcu-card p-4 border border-dcu-slate-100 dark:border-dcu-slate-800 flex flex-col justify-between hover:bg-white hover:dark:bg-dcu-slate-900 hover:shadow-sm transition-all ${onClick ? 'cursor-pointer hover:ring-2 hover:ring-dcu-steel-100' : ''}`}
     >
-      <span className="text-xs font-semibold text-gray-500 tracking-wide uppercase">{label}</span>
+      <span className="text-xs font-semibold text-dcu-slate-500 dark:text-dcu-slate-400 tracking-wide uppercase">{label}</span>
       <div className="flex items-center justify-between mt-3">
         <div className={`p-2 rounded-lg ${color}`}>{icon}</div>
-        <span className="text-lg font-bold text-gray-900">{value}</span>
+        <span className="text-lg font-bold text-dcu-slate-900 dark:text-dcu-slate-50">{value}</span>
       </div>
-      {hint && <span className="text-2xs font-semibold text-indigo-400 mt-2">{hint}</span>}
+      {hint && <span className="text-2xs font-semibold text-dcu-steel-400 mt-2">{hint}</span>}
     </Tag>
   );
 }
@@ -53,6 +56,8 @@ const formatDateTime = (iso: string) => new Date(iso).toLocaleString(undefined, 
 });
 
 export default function DcuDrumCycleExplorer() {
+  const { theme } = useTheme();
+  const chart = getDcuChartPalette(theme === 'dark');
   const [cycles, setCycles] = useState<DcuCycle[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -231,7 +236,7 @@ export default function DcuDrumCycleExplorer() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto flex flex-col items-center justify-center h-96 gap-3 text-gray-500">
+      <div className="max-w-7xl mx-auto flex flex-col items-center justify-center h-96 gap-3 text-dcu-slate-500 dark:text-dcu-slate-400">
         <Loader2 className="animate-spin" size={28} />
         <p className="text-sm font-medium">Loading drum cycles from the API…</p>
       </div>
@@ -241,11 +246,11 @@ export default function DcuDrumCycleExplorer() {
   if (error) {
     return (
       <div className="max-w-7xl mx-auto">
-        <div className="bg-red-50 border border-red-200 rounded-xl p-6 flex items-start gap-3">
-          <AlertTriangle className="text-red-500 mt-0.5 shrink-0" size={20} />
+        <div className="bg-dcu-red-50 dark:bg-dcu-red-900/30 border border-dcu-red-200 dark:border-dcu-red-800 rounded-dcu-card p-6 flex items-start gap-3">
+          <AlertTriangle className="text-dcu-red-500 mt-0.5 shrink-0" size={20} />
           <div>
-            <h2 className="text-sm font-bold text-red-800">Could not load drum cycles</h2>
-            <p className="text-xs text-red-700 mt-1 leading-relaxed">{error}</p>
+            <h2 className="text-sm font-bold text-dcu-red-800 dark:text-dcu-red-300">Could not load drum cycles</h2>
+            <p className="text-xs text-dcu-red-700 dark:text-dcu-red-400 mt-1 leading-relaxed">{error}</p>
           </div>
         </div>
       </div>
@@ -256,51 +261,58 @@ export default function DcuDrumCycleExplorer() {
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Drum Cycle Explorer</h1>
-          <p className="text-sm text-gray-500">
+          <h1 className="text-2xl font-bold font-dcuDisplay text-dcu-slate-900 dark:text-dcu-slate-50">Drum Cycle Explorer</h1>
+          <p className="text-sm text-dcu-slate-500 dark:text-dcu-slate-400">
             Browsing all {cycles.length} drum cycles ({cycles.filter((c) => c.status === 'Running').length} live, {cycles.filter((c) => c.status === 'Completed').length} completed)
           </p>
         </div>
         <div className="flex flex-wrap gap-4 items-center">
-          <div className="flex items-center bg-white border border-gray-200 rounded-md px-3 py-2">
-            <Search size={16} className="text-gray-400 mr-2" />
+          <div className="flex items-center bg-white dark:bg-dcu-slate-900 border border-dcu-slate-200 dark:border-dcu-slate-700 rounded-md px-3 py-2">
+            <Search size={16} className="text-dcu-slate-400 dark:text-dcu-slate-500 mr-2" />
             <input
               type="text"
               placeholder="Search cycles..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="text-sm outline-none w-48"
+              className="text-sm outline-none w-48 bg-white dark:bg-dcu-slate-900 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-dcu-slate-400"
             />
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-gray-500 uppercase">Drum:</span>
-            <select value={drumFilter} onChange={(e) => setDrumFilter(e.target.value)} className="bg-white border border-gray-200 text-sm text-gray-700 rounded-md px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="All">All</option>
-              {uniqueDrumIds.map((id) => <option key={id} value={id}>{id}</option>)}
-            </select>
+            <span className="text-xs font-semibold text-dcu-slate-500 dark:text-dcu-slate-400 uppercase">Drum:</span>
+            <DcuSelect
+              size="sm"
+              value={drumFilter}
+              onChange={setDrumFilter}
+              options={[{ value: 'All', label: 'All' }, ...uniqueDrumIds.map((id) => ({ value: id, label: id }))]}
+            />
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-gray-500 uppercase">Status:</span>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="bg-white border border-gray-200 text-sm text-gray-700 rounded-md px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="All">All</option>
-              <option value="Running">Running</option>
-              <option value="Completed">Completed</option>
-            </select>
+            <span className="text-xs font-semibold text-dcu-slate-500 dark:text-dcu-slate-400 uppercase">Status:</span>
+            <DcuSelect
+              size="sm"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: 'All', label: 'All' },
+                { value: 'Running', label: 'Running' },
+                { value: 'Completed', label: 'Completed' },
+              ]}
+            />
           </div>
           <button
             onClick={() => setShowCompare(true)}
             disabled={compareIds.length < 2}
-            className="flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-md border border-gray-200 bg-white text-gray-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
+            className="flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-md border border-dcu-slate-200 dark:border-dcu-slate-700 bg-white dark:bg-dcu-slate-900 text-dcu-slate-700 dark:text-dcu-slate-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-dcu-slate-50 hover:dark:bg-dcu-slate-800 transition-colors"
           >
             <GitCompare size={16} /> Compare Cycles {compareIds.length > 0 ? `(${compareIds.length})` : ''}
           </button>
         </div>
       </div>
 
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+      <div className="bg-white dark:bg-dcu-slate-900 rounded-lg shadow-sm border border-dcu-slate-200 dark:border-dcu-slate-700 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-gray-600">
-            <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 uppercase">
+          <table className="w-full text-left text-sm text-dcu-slate-600 dark:text-dcu-slate-400">
+            <thead className="bg-dcu-slate-50 dark:bg-dcu-slate-800 border-b border-dcu-slate-200 dark:border-dcu-slate-700 text-dcu-slate-700 dark:text-dcu-slate-200 uppercase">
               <tr>
                 <th className="px-4 py-4 font-semibold w-10"></th>
                 <th className="px-6 py-4 font-semibold">Cycle ID</th>
@@ -312,13 +324,13 @@ export default function DcuDrumCycleExplorer() {
                 <th className="px-6 py-4 font-semibold">Coke Yield</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-dcu-slate-100 dark:divide-dcu-slate-800">
               {pagedCycles.map((c) => {
                 const y = c.fresh_feed_processed_tons && c.coke_produced_tons ? ((c.coke_produced_tons / c.fresh_feed_processed_tons) * 100).toFixed(1) + '%' : '—';
                 const checked = compareIds.includes(c.cycle_id);
                 const comparable = c.status === 'Completed';
                 return (
-                  <tr key={c.cycle_id} className="hover:bg-gray-50 cursor-pointer" onClick={() => setActiveCycleId(c.cycle_id)}>
+                  <tr key={c.cycle_id} className="hover:bg-dcu-slate-50 hover:dark:bg-dcu-slate-800 cursor-pointer" onClick={() => setActiveCycleId(c.cycle_id)}>
                     <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
                       {comparable && (
                         <input
@@ -327,22 +339,22 @@ export default function DcuDrumCycleExplorer() {
                           disabled={!checked && compareIds.length >= MAX_COMPARE}
                           onChange={() => toggleCompare(c.cycle_id)}
                           title="Select for comparison"
-                          className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 disabled:opacity-30"
+                          className="h-4 w-4 rounded border-dcu-slate-300 dark:border-dcu-slate-600 accent-dcu-steel-600 focus:ring-dcu-steel-500 disabled:opacity-30"
                         />
                       )}
                     </td>
-                    <td className="px-6 py-4 font-medium text-blue-600">{stripUnitPrefix(c.cycle_id)}</td>
+                    <td className="px-6 py-4 font-medium text-dcu-steel-600 dark:text-dcu-steel-400">{stripUnitPrefix(c.cycle_id)}</td>
                     <td className="px-6 py-4">{stripUnitPrefix(c.drum_id)}</td>
                     <td className="px-6 py-4">{formatDateTime(c.started_at)}</td>
-                    <td className="px-6 py-4"><span className={`px-2 py-1 rounded-full text-xs font-medium ${STATUS_STYLES[c.status] ?? 'bg-gray-100 text-gray-700'}`}>{c.status}</span></td>
+                    <td className="px-6 py-4"><span className={`px-2 py-1 rounded-full text-xs font-medium ${STATUS_STYLES[c.status] ?? 'bg-dcu-slate-100 dark:bg-dcu-slate-800 text-dcu-slate-700 dark:text-dcu-slate-200'}`}>{c.status}</span></td>
                     <td className="px-6 py-4"><span className={`px-2 py-1 rounded-full text-xs font-medium ${FAULT_STYLES[c.fault_label] ?? DEFAULT_FAULT_STYLE}`}>{c.fault_label}</span></td>
                     <td className="px-6 py-4 capitalize">{c.phase.replace('_', ' ')}</td>
-                    <td className="px-6 py-4 font-medium text-gray-800">{y}</td>
+                    <td className="px-6 py-4 font-medium text-dcu-slate-800 dark:text-dcu-slate-100">{y}</td>
                   </tr>
                 );
               })}
               {filteredCycles.length === 0 && (
-                <tr><td colSpan={8} className="px-6 py-12 text-center text-gray-500">No drum cycles found matching the selected criteria.</td></tr>
+                <tr><td colSpan={8} className="px-6 py-12 text-center text-dcu-slate-500 dark:text-dcu-slate-400">No drum cycles found matching the selected criteria.</td></tr>
               )}
             </tbody>
           </table>
@@ -358,16 +370,16 @@ export default function DcuDrumCycleExplorer() {
       </div>
 
       {activeCycle && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white/70 backdrop-blur-[2px]" onClick={() => setActiveCycleId(null)}>
-          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl border border-gray-200 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full max-w-2xl flex flex-col max-h-full overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5" onClick={(e) => e.stopPropagation()}>
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 shrink-0">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white/70 dark:bg-dcu-slate-900 backdrop-blur-[2px]" onClick={() => setActiveCycleId(null)}>
+          <div role="dialog" aria-modal="true" className="bg-white dark:bg-dcu-slate-900 rounded-dcu-card border border-dcu-slate-200 dark:border-dcu-slate-700 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full max-w-2xl flex flex-col max-h-full overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 py-4 border-b border-dcu-slate-100 dark:border-dcu-slate-800 flex justify-between items-center bg-dcu-slate-50 dark:bg-dcu-slate-800 shrink-0">
               <div>
-                <h2 className="text-sm font-bold text-gray-800 uppercase tracking-widest flex items-center gap-2">
-                  <Activity size={16} className="text-indigo-500" /> Cycle Detail
+                <h2 className="text-sm font-bold text-dcu-slate-800 dark:text-dcu-slate-100 uppercase tracking-widest flex items-center gap-2">
+                  <Activity size={16} className="text-dcu-steel-500" /> Cycle Detail
                 </h2>
-                <p className="text-xs text-gray-500 font-mono mt-0.5">{stripUnitPrefix(activeCycle.cycle_id)}</p>
+                <p className="text-xs text-dcu-slate-500 dark:text-dcu-slate-400 font-mono mt-0.5">{stripUnitPrefix(activeCycle.cycle_id)}</p>
               </div>
-              <button onClick={() => setActiveCycleId(null)} className="p-1 hover:bg-gray-200 rounded-md text-gray-500 transition-colors">
+              <button onClick={() => setActiveCycleId(null)} className="p-1 hover:bg-dcu-slate-200 hover:dark:bg-dcu-slate-700 rounded-md text-dcu-slate-500 dark:text-dcu-slate-400 transition-colors">
                 <XCircle size={18} />
               </button>
             </div>
@@ -375,40 +387,40 @@ export default function DcuDrumCycleExplorer() {
             <div className="p-6 overflow-y-auto flex-1 space-y-5">
               {activeCycle.status === 'Running' && (
                 <div>
-                  <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Cycle Status</h3>
+                  <h3 className="text-xs font-semibold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider mb-3">Cycle Status</h3>
                   <div className="space-y-2 text-sm">
-                    <div className="flex justify-between"><span className="text-gray-500">Drum</span><span className="font-medium text-gray-800">{stripUnitPrefix(activeCycle.drum_id)}</span></div>
+                    <div className="flex justify-between"><span className="text-dcu-slate-500 dark:text-dcu-slate-400">Drum</span><span className="font-medium text-dcu-slate-800 dark:text-dcu-slate-100">{stripUnitPrefix(activeCycle.drum_id)}</span></div>
                     <div className="flex justify-between items-center">
-                      <span className="text-gray-500">Status</span>
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${STATUS_STYLES[activeCycle.status] ?? 'bg-gray-100 text-gray-700'}`}>{activeCycle.status}</span>
+                      <span className="text-dcu-slate-500 dark:text-dcu-slate-400">Status</span>
+                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${STATUS_STYLES[activeCycle.status] ?? 'bg-dcu-slate-100 dark:bg-dcu-slate-800 text-dcu-slate-700 dark:text-dcu-slate-200'}`}>{activeCycle.status}</span>
                     </div>
-                    <div className="flex justify-between"><span className="text-gray-500">Current phase</span><span className="font-medium text-gray-800 capitalize">{activeCycle.phase.replace('_', ' ')}</span></div>
-                    <div className="flex justify-between"><span className="text-gray-500">Elapsed / target</span><span className="font-medium text-gray-800">{activeCycle.elapsed_minutes} / {activeCycle.target_duration_minutes} min</span></div>
-                    <div className="flex justify-between"><span className="text-gray-500">Started</span><span className="font-medium text-gray-800">{formatDateTime(activeCycle.started_at)}</span></div>
+                    <div className="flex justify-between"><span className="text-dcu-slate-500 dark:text-dcu-slate-400">Current phase</span><span className="font-medium text-dcu-slate-800 dark:text-dcu-slate-100 capitalize">{activeCycle.phase.replace('_', ' ')}</span></div>
+                    <div className="flex justify-between"><span className="text-dcu-slate-500 dark:text-dcu-slate-400">Elapsed / target</span><span className="font-medium text-dcu-slate-800 dark:text-dcu-slate-100">{activeCycle.elapsed_minutes} / {activeCycle.target_duration_minutes} min</span></div>
+                    <div className="flex justify-between"><span className="text-dcu-slate-500 dark:text-dcu-slate-400">Started</span><span className="font-medium text-dcu-slate-800 dark:text-dcu-slate-100">{formatDateTime(activeCycle.started_at)}</span></div>
                   </div>
                 </div>
               )}
 
               {activeCycle.status === 'Completed' && (
                 <div>
-                  <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Cycle Outcome</h3>
+                  <h3 className="text-xs font-semibold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider mb-3">Cycle Outcome</h3>
                   <div className="grid grid-cols-2 gap-4">
-                    <KpiCard label="Coke Yield" value={yieldPct != null ? `${yieldPct.toFixed(1)}%` : '—'} icon={<Activity className="h-5 w-5 text-emerald-600" />} color="bg-emerald-50" onClick={() => setActiveKPIId('cokeYield')} hint="Click for details" />
-                    <KpiCard label="Fresh Feed Processed" value={activeCycle.fresh_feed_processed_tons != null ? `${activeCycle.fresh_feed_processed_tons.toFixed(1)} t` : '—'} icon={<Package className="h-5 w-5 text-slate-500" />} color="bg-slate-50" />
-                    <KpiCard label="Coke Produced" value={activeCycle.coke_produced_tons != null ? `${activeCycle.coke_produced_tons.toFixed(1)} t` : '—'} icon={<Package className="h-5 w-5 text-slate-500" />} color="bg-slate-50" />
-                    <KpiCard label="Cycle Time" value={cycleHours != null ? `${cycleHours.toFixed(1)} hrs` : '—'} icon={<Clock className="h-5 w-5 text-blue-600" />} color="bg-blue-50" onClick={() => setActiveKPIId('drumCycleTime')} hint="Click for details" />
+                    <KpiCard label="Coke Yield" value={yieldPct != null ? `${yieldPct.toFixed(1)}%` : '—'} icon={<Activity className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />} color="bg-emerald-50 dark:bg-emerald-900/30" onClick={() => setActiveKPIId('cokeYield')} hint="Click for details" />
+                    <KpiCard label="Fresh Feed Processed" value={activeCycle.fresh_feed_processed_tons != null ? `${activeCycle.fresh_feed_processed_tons.toFixed(1)} t` : '—'} icon={<Package className="h-5 w-5 text-dcu-slate-500 dark:text-dcu-slate-400" />} color="bg-dcu-slate-50 dark:bg-dcu-slate-800" />
+                    <KpiCard label="Coke Produced" value={activeCycle.coke_produced_tons != null ? `${activeCycle.coke_produced_tons.toFixed(1)} t` : '—'} icon={<Package className="h-5 w-5 text-dcu-slate-500 dark:text-dcu-slate-400" />} color="bg-dcu-slate-50 dark:bg-dcu-slate-800" />
+                    <KpiCard label="Cycle Time" value={cycleHours != null ? `${cycleHours.toFixed(1)} hrs` : '—'} icon={<Clock className="h-5 w-5 text-dcu-steel-600 dark:text-dcu-steel-400" />} color="bg-dcu-steel-50 dark:bg-dcu-steel-900/30" onClick={() => setActiveKPIId('drumCycleTime')} hint="Click for details" />
                   </div>
                 </div>
               )}
 
               {activeDetail?.lab_result && (
                 <div>
-                  <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Simulated Lab Result</h3>
+                  <h3 className="text-xs font-semibold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider mb-3">Simulated Lab Result</h3>
                   <div className="grid grid-cols-2 gap-4">
-                    <KpiCard label="Sulphur" value={`${activeDetail.lab_result.sulphur_pct.toFixed(2)}%`} icon={<FlaskConical className="h-5 w-5 text-rose-600" />} color="bg-rose-50" />
-                    <KpiCard label="VCM" value={`${activeDetail.lab_result.vcm_pct.toFixed(2)}%`} icon={<FlaskConical className="h-5 w-5 text-rose-600" />} color="bg-rose-50" />
-                    <KpiCard label="Metals" value={`${activeDetail.lab_result.metals_ppm.toFixed(0)} ppm`} icon={<FlaskConical className="h-5 w-5 text-rose-600" />} color="bg-rose-50" />
-                    <KpiCard label="Spec Compliance" value={activeDetail.lab_result.off_spec ? 'Off-Spec' : 'On-Spec'} icon={<FlaskConical className="h-5 w-5 text-rose-600" />} color="bg-rose-50" onClick={() => setActiveKPIId('cokeOffSpecRate')} hint="Click for details" />
+                    <KpiCard label="Sulphur" value={`${activeDetail.lab_result.sulphur_pct.toFixed(2)}%`} icon={<FlaskConical className="h-5 w-5 text-dcu-red-600 dark:text-dcu-red-400" />} color="bg-dcu-red-50 dark:bg-dcu-red-900/30" />
+                    <KpiCard label="VCM" value={`${activeDetail.lab_result.vcm_pct.toFixed(2)}%`} icon={<FlaskConical className="h-5 w-5 text-dcu-red-600 dark:text-dcu-red-400" />} color="bg-dcu-red-50 dark:bg-dcu-red-900/30" />
+                    <KpiCard label="Metals" value={`${activeDetail.lab_result.metals_ppm.toFixed(0)} ppm`} icon={<FlaskConical className="h-5 w-5 text-dcu-red-600 dark:text-dcu-red-400" />} color="bg-dcu-red-50 dark:bg-dcu-red-900/30" />
+                    <KpiCard label="Spec Compliance" value={activeDetail.lab_result.off_spec ? 'Off-Spec' : 'On-Spec'} icon={<FlaskConical className="h-5 w-5 text-dcu-red-600 dark:text-dcu-red-400" />} color="bg-dcu-red-50 dark:bg-dcu-red-900/30" onClick={() => setActiveKPIId('cokeOffSpecRate')} hint="Click for details" />
                   </div>
                 </div>
               )}
@@ -419,33 +431,33 @@ export default function DcuDrumCycleExplorer() {
       )}
 
       {showCompare && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white/70 backdrop-blur-[2px]" onClick={closeCompare}>
-          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl border border-gray-200 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full max-w-5xl flex flex-col max-h-full overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5" onClick={(e) => e.stopPropagation()}>
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 shrink-0">
-              <h2 className="text-sm font-bold text-gray-800 uppercase tracking-widest flex items-center gap-2">
-                <GitCompare size={16} className="text-indigo-500" /> Compare Cycles
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-white/70 dark:bg-dcu-slate-900 backdrop-blur-[2px]" onClick={closeCompare}>
+          <div role="dialog" aria-modal="true" className="bg-white dark:bg-dcu-slate-900 rounded-dcu-card border border-dcu-slate-200 dark:border-dcu-slate-700 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] relative w-full max-w-5xl flex flex-col max-h-full overflow-hidden pointer-events-auto animate-fade-in-content ring-1 ring-black/5" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 py-4 border-b border-dcu-slate-100 dark:border-dcu-slate-800 flex justify-between items-center bg-dcu-slate-50 dark:bg-dcu-slate-800 shrink-0">
+              <h2 className="text-sm font-bold text-dcu-slate-800 dark:text-dcu-slate-100 uppercase tracking-widest flex items-center gap-2">
+                <GitCompare size={16} className="text-dcu-steel-500" /> Compare Cycles
               </h2>
-              <button onClick={closeCompare} className="p-1 hover:bg-gray-200 rounded-md text-gray-500 transition-colors">
+              <button onClick={closeCompare} className="p-1 hover:bg-dcu-slate-200 hover:dark:bg-dcu-slate-700 rounded-md text-dcu-slate-500 dark:text-dcu-slate-400 transition-colors">
                 <XCircle size={18} />
               </button>
             </div>
 
             <div className="p-6 overflow-auto flex-1 space-y-6">
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-100 text-sm">
+                <table className="min-w-full divide-y divide-dcu-slate-100 dark:divide-dcu-slate-800 text-sm">
                   <thead>
-                    <tr className="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                    <tr className="text-left text-xs font-semibold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider">
                       <th className="py-2.5 pr-4">Metric</th>
                       {compareCycles.map((c, idx) => (
                         <th key={c.cycle_id} className="py-2.5 px-4 font-mono" style={{ color: COMPARE_COLORS[idx] }}>{stripUnitPrefix(c.cycle_id)}</th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-50 text-gray-700">
+                  <tbody className="divide-y divide-dcu-slate-50 dark:divide-dcu-slate-800 text-dcu-slate-700 dark:text-dcu-slate-200">
                     {([
                       ['Drum', (c: DcuCycle) => stripUnitPrefix(c.drum_id)],
                       ['Status', (c: DcuCycle) => (
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${STATUS_STYLES[c.status] ?? 'bg-gray-100 text-gray-700'}`}>{c.status}</span>
+                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${STATUS_STYLES[c.status] ?? 'bg-dcu-slate-100 dark:bg-dcu-slate-800 text-dcu-slate-700 dark:text-dcu-slate-200'}`}>{c.status}</span>
                       )],
                       ['Fault Label', (c: DcuCycle) => (
                         <span className={`px-2 py-1 rounded-full text-xs font-medium ${FAULT_STYLES[c.fault_label] ?? DEFAULT_FAULT_STYLE}`}>{c.fault_label}</span>
@@ -470,8 +482,8 @@ export default function DcuDrumCycleExplorer() {
                         return lab ? (lab.off_spec ? 'Off-Spec' : 'On-Spec') : '—';
                       }],
                     ] as [string, (c: DcuCycle) => ReactNode][]).map(([label, render]) => (
-                      <tr key={label} className="hover:bg-slate-50/50">
-                        <td className="py-3 pr-4 font-medium text-slate-800 whitespace-nowrap">{label}</td>
+                      <tr key={label} className="hover:bg-dcu-slate-50/50 hover:dark:bg-dcu-slate-800">
+                        <td className="py-3 pr-4 font-medium text-dcu-slate-800 dark:text-dcu-slate-100 whitespace-nowrap">{label}</td>
                         {compareCycles.map((c) => (
                           <td key={c.cycle_id} className="py-3 px-4">{render(c)}</td>
                         ))}
@@ -480,30 +492,29 @@ export default function DcuDrumCycleExplorer() {
                   </tbody>
                 </table>
                 {compareCycles.length === 0 && (
-                  <p className="text-center text-gray-500 py-8">Select 2–4 completed cycles to compare.</p>
+                  <p className="text-center text-dcu-slate-500 dark:text-dcu-slate-400 py-8">Select 2–4 completed cycles to compare.</p>
                 )}
               </div>
 
               {compareCycles.length >= 2 && (
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Telemetry Trend</h3>
-                    <select
+                    <h3 className="text-xs font-semibold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider">Telemetry Trend</h3>
+                    <DcuSelect
+                      size="sm"
                       value={compareParamKey}
-                      onChange={(e) => setCompareParamKey(e.target.value)}
-                      className="bg-white border border-gray-200 text-xs text-gray-700 rounded-md px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      {paramConfig.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-                    </select>
+                      onChange={setCompareParamKey}
+                      options={paramConfig.map((p) => ({ value: p.key, label: p.label }))}
+                    />
                   </div>
                   <div className="h-72">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={compareChartData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
-                        <XAxis dataKey="elapsed_minutes" stroke="#9ca3af" fontSize={12} tickMargin={10} minTickGap={20} label={{ value: 'Elapsed minutes', position: 'insideBottom', offset: -3, fontSize: 11 }} />
-                        <YAxis stroke="#6b7280" fontSize={12} tickFormatter={(val) => (typeof val === 'number' ? val.toFixed(1) : val)} />
-                        <Tooltip contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-                        <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px', paddingBottom: '10px' }} />
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chart.grid} />
+                        <XAxis dataKey="elapsed_minutes" stroke={chart.axis} fontSize={12} tickMargin={10} minTickGap={20} label={{ value: 'Elapsed minutes', position: 'insideBottom', offset: -3, fontSize: 11 }} />
+                        <YAxis stroke={chart.axis} fontSize={12} tickFormatter={(val) => (typeof val === 'number' ? val.toFixed(1) : val)} />
+                        <Tooltip contentStyle={{ borderRadius: '8px', backgroundColor: chart.tooltipBg, border: `1px solid ${chart.tooltipBorder}`, color: chart.tooltipText, boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} labelStyle={{ color: chart.tooltipText }} />
+                        <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px', paddingBottom: '10px', color: chart.legendText }} />
                         {compareCycles.map((c, idx) => (
                           <Line
                             key={c.cycle_id}
@@ -531,6 +542,7 @@ export default function DcuDrumCycleExplorer() {
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6 pointer-events-none bg-transparent backdrop-blur-[2px]">
           <div className="pointer-events-auto">
             <KPIInfoModal
+              theme="dcu"
               kpiDefinition={DCU_KPI_DEFINITIONS[activeKPIId]}
               currentValue={
                 activeKPIId === 'cokeYield' && yieldPct != null ? `${yieldPct.toFixed(1)}%` :

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LineChart, Line, ReferenceArea, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { useTheme } from '../context/ThemeContext';
+import { getPharmaChartPalette } from '../lib/chartTheme';
 import {
   Info, Loader2, AlertTriangle, Square, Bot,
   CheckCircle2, XCircle, ArrowUp, ArrowDown, Minus, ChevronDown, ChevronUp,
@@ -88,21 +90,21 @@ const STATUS_DOT: Record<Status, string> = {
 };
 
 const HEADLINE_STYLE: Record<Status, { bg: string; border: string; text: string; label: string; Icon: typeof CheckCircle2 }> = {
-  normal: { bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-800', label: 'On Track', Icon: CheckCircle2 },
-  warning: { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800', label: 'Needs Attention', Icon: AlertTriangle },
-  critical: { bg: 'bg-red-50', border: 'border-red-200', text: 'text-red-800', label: 'Deviating', Icon: XCircle },
+  normal: { bg: 'bg-emerald-50 dark:bg-emerald-900/30', border: 'border-emerald-200 dark:border-emerald-800', text: 'text-emerald-800 dark:text-emerald-300', label: 'On Track', Icon: CheckCircle2 },
+  warning: { bg: 'bg-amber-50 dark:bg-amber-900/30', border: 'border-amber-200 dark:border-amber-800', text: 'text-amber-800 dark:text-amber-300', label: 'Needs Attention', Icon: AlertTriangle },
+  critical: { bg: 'bg-red-50 dark:bg-red-900/30', border: 'border-red-200 dark:border-red-800', text: 'text-red-800 dark:text-red-300', label: 'Deviating', Icon: XCircle },
 };
 
 const PREDICTED_ALERT_BADGE: Record<string, string> = {
-  Normal: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  Warning: 'bg-amber-50 text-amber-700 border-amber-200',
-  Critical: 'bg-red-50 text-red-700 border-red-200',
+  Normal: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800',
+  Warning: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800',
+  Critical: 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800',
 };
 
 const AGENT_STATUS_BADGE: Record<Status, string> = {
-  normal: 'bg-emerald-100 text-emerald-800',
-  warning: 'bg-amber-100 text-amber-800',
-  critical: 'bg-red-100 text-red-800',
+  normal: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300',
+  warning: 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300',
+  critical: 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300',
 };
 
 const TRIGGER_LABEL: Record<string, string> = {
@@ -112,6 +114,8 @@ const TRIGGER_LABEL: Record<string, string> = {
 };
 
 export default function ProcessMonitoring() {
+  const { theme } = useTheme();
+  const chart = getPharmaChartPalette(theme === 'dark');
   const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
 
   const {
@@ -405,7 +409,7 @@ export default function ProcessMonitoring() {
 
   if (runningBatchesLoading) {
     return (
-      <div className="max-w-7xl mx-auto flex flex-col items-center justify-center h-96 gap-3 text-gray-500">
+      <div className="max-w-7xl mx-auto flex flex-col items-center justify-center h-96 gap-3 text-gray-500 dark:text-gray-400">
         <Loader2 className="animate-spin" size={28} />
         <p className="text-sm font-medium">Loading batches from the process API…</p>
       </div>
@@ -415,11 +419,11 @@ export default function ProcessMonitoring() {
   if (runningBatchesError) {
     return (
       <div className="max-w-7xl mx-auto">
-        <div className="bg-red-50 border border-red-200 rounded-xl p-6 flex items-start gap-3">
-          <AlertTriangle className="text-red-500 mt-0.5 shrink-0" size={20} />
+        <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl p-6 flex items-start gap-3">
+          <AlertTriangle className="text-red-500 dark:text-red-400 mt-0.5 shrink-0" size={20} />
           <div>
-            <h2 className="text-sm font-bold text-red-800">Could not load batches</h2>
-            <p className="text-xs text-red-700 mt-1 leading-relaxed">{runningBatchesError}</p>
+            <h2 className="text-sm font-bold text-red-800 dark:text-red-300">Could not load batches</h2>
+            <p className="text-xs text-red-700 dark:text-red-400 mt-1 leading-relaxed">{runningBatchesError}</p>
           </div>
         </div>
       </div>
@@ -429,7 +433,7 @@ export default function ProcessMonitoring() {
   if (runningBatches.length === 0) {
     return (
       <div className="max-w-7xl mx-auto space-y-4">
-        <div className="bg-gray-50 border border-gray-200 rounded-xl p-6 text-center text-sm text-gray-500">
+        <div className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-6 text-center text-sm text-gray-500 dark:text-gray-400">
           No running batches right now.
         </div>
       </div>
@@ -442,13 +446,13 @@ export default function ProcessMonitoring() {
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Process Monitoring</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Process Monitoring</h1>
           <div className="flex items-center gap-2 mt-1">
-            <p className="text-sm text-gray-500">Live telemetry for</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Live telemetry for</p>
             <select
               value={selectedRunningBatchId ?? ''}
               onChange={(e) => setSelectedRunningBatchId(e.target.value)}
-              className="bg-gray-50 border border-gray-200 text-sm text-gray-700 rounded font-medium px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+              className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-300 rounded font-medium px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
             >
               {/* scenario_profile deliberately not shown here - it's a
                   simulation input (what fault was scripted in before the
@@ -461,10 +465,10 @@ export default function ProcessMonitoring() {
                 </option>
               ))}
             </select>
-            {selectedRunningBatch && <p className="text-sm text-gray-500">at {selectedRunningBatch.plant}</p>}
+            {selectedRunningBatch && <p className="text-sm text-gray-500 dark:text-gray-400">at {selectedRunningBatch.plant}</p>}
           </div>
           {selectedRunningBatch && (
-            <p className="text-xs text-black mt-1 flex items-center font-medium gap-1.5 flex-wrap">
+            <p className="text-xs text-black dark:text-white mt-1 flex items-center font-medium gap-1.5 flex-wrap">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               live feed
               {tickIntervalSeconds != null && (
@@ -481,9 +485,9 @@ export default function ProcessMonitoring() {
               Critical deviations. In production this toggle would be
               hidden/removed and the mode set once via config instead. */}
           <div className="flex flex-col items-end">
-            <span className="text-2xs font-bold text-gray-400 uppercase tracking-wider mb-1">AI Analysis Mode</span>
+            <span className="text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">AI Analysis Mode</span>
             <div className="flex items-center gap-2">
-              <span className={`text-xs font-semibold transition-colors ${aiMode === 'static' ? 'text-gray-700' : 'text-gray-400'}`}>Static</span>
+              <span className={`text-xs font-semibold transition-colors ${aiMode === 'static' ? 'text-gray-700 dark:text-gray-300' : 'text-gray-400 dark:text-gray-500'}`}>Static</span>
               <button
                 type="button"
                 role="switch"
@@ -494,7 +498,7 @@ export default function ProcessMonitoring() {
                   ? 'Static: deterministic historical-match reasoning, no LLM calls. Click to turn on Agent LLM Mode.'
                   : 'Agent LLM Mode: real AI agent reasoning for Warning/Critical deviations. Click to turn off.'}
                 className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 disabled:cursor-wait ${
-                  aiMode === 'agent_llm' ? 'bg-indigo-600' : 'bg-gray-300'
+                  aiMode === 'agent_llm' ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-white'
                 }`}
               >
                 <span
@@ -503,7 +507,7 @@ export default function ProcessMonitoring() {
                   }`}
                 />
               </button>
-              <span className={`text-xs font-semibold transition-colors flex items-center gap-1 ${aiMode === 'agent_llm' ? 'text-indigo-700' : 'text-gray-400'}`}>
+              <span className={`text-xs font-semibold transition-colors flex items-center gap-1 ${aiMode === 'agent_llm' ? 'text-indigo-700 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'}`}>
                 {aiModeUpdating && <Loader2 size={10} className="animate-spin" />}
                 Agent
               </span>
@@ -512,7 +516,7 @@ export default function ProcessMonitoring() {
           {selectedRunningBatch?.status === 'Running' && (
             <button
               onClick={handleStop}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-red-600 border border-red-200 bg-red-50 hover:bg-red-100 transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/30 hover:bg-red-100 hover:dark:bg-red-900/40 transition-colors"
             >
               <Square size={12} /> Stop batch
             </button>
@@ -550,41 +554,41 @@ export default function ProcessMonitoring() {
                 setActiveParamKey(param.key);
                 detailSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }}
-              className={`w-full text-left bg-white rounded-lg shadow-sm border p-5 relative overflow-hidden transition-all hover:shadow-md ${
-                isSelected ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-gray-200 hover:border-indigo-200'
+              className={`w-full text-left bg-white dark:bg-gray-900 rounded-lg shadow-sm border p-5 relative overflow-hidden transition-all hover:shadow-md ${
+                isSelected ? 'border-indigo-400 dark:border-indigo-700 ring-2 ring-indigo-100 dark:ring-indigo-900/40' : 'border-gray-200 dark:border-gray-700 hover:border-indigo-200 hover:dark:border-indigo-800'
               }`}
             >
               <div className="flex justify-between items-start mb-1 gap-2 min-w-0">
-                <span className="text-sm font-medium text-gray-500 truncate">{param.label}</span>
+                <span className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">{param.label}</span>
                 <span className={`w-3 h-3 rounded-full shrink-0 ${STATUS_DOT[param.status]}`}></span>
               </div>
-              <span className="text-2xs font-bold text-gray-400 uppercase tracking-wider">Actual</span>
-              <div className="text-2xl font-bold text-gray-900">{param.current} {param.unit}</div>
-              <div className="mt-2 text-sm text-gray-500 flex justify-between">
+              <span className="text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Actual</span>
+              <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">{param.current} {param.unit}</div>
+              <div className="mt-2 text-sm text-gray-500 dark:text-gray-400 flex justify-between">
                 <span>Golden Batch: {param.golden}</span>
-                <span className={`font-medium ${dev > 0 ? 'text-rose-600' : dev < 0 ? 'text-indigo-600' : 'text-gray-600'}`}>
+                <span className={`font-medium ${dev > 0 ? 'text-rose-600 dark:text-rose-400' : dev < 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-600 dark:text-gray-400'}`}>
                   Dev: {dev > 0 ? '+' : ''}{dev.toFixed(2)}
                 </span>
               </div>
 
               {param.prediction ? (
-                <div className="mt-3 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
-                  <span className="text-2xs text-gray-500 font-medium flex items-center gap-1 shrink-0">
+                <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2">
+                  <span className="text-2xs text-gray-500 dark:text-gray-400 font-medium flex items-center gap-1 shrink-0">
                     {param.prediction.predicted > param.current
-                      ? <ArrowUp size={12} className="text-rose-500" />
+                      ? <ArrowUp size={12} className="text-rose-500 dark:text-rose-400" />
                       : param.prediction.predicted < param.current
-                      ? <ArrowDown size={12} className="text-indigo-500" />
-                      : <Minus size={12} className="text-gray-400" />}
+                      ? <ArrowDown size={12} className="text-indigo-500 dark:text-indigo-400" />
+                      : <Minus size={12} className="text-gray-400 dark:text-gray-500" />}
                     Predicted (30 min)
                   </span>
-                  <span className="text-sm font-bold text-gray-800 shrink-0">{param.prediction.predicted} {param.unit}</span>
+                  <span className="text-sm font-bold text-gray-800 dark:text-gray-200 shrink-0">{param.prediction.predicted} {param.unit}</span>
                   <span className={`px-2 py-0.5 rounded-full text-2xs font-bold border shrink-0 ${PREDICTED_ALERT_BADGE[param.prediction.alertLevel]}`}>
                     {param.prediction.alertLevel}
                   </span>
                 </div>
               ) : (
-                <div className="mt-3 pt-3 border-t border-gray-100">
-                  <span className="text-2xs text-gray-400 italic">
+                <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800">
+                  <span className="text-2xs text-gray-400 dark:text-gray-500 italic">
                     Forecast available once 30 min of history exist ({selectedRunningBatch?.elapsed_minutes ?? 0}/30 min)
                   </span>
                 </div>
@@ -597,18 +601,18 @@ export default function ProcessMonitoring() {
         {activeParamObj && (
           <div ref={detailSectionRef} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
             <div className="lg:col-span-2 space-y-6">
-              <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 flex flex-col">
+              <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6 flex flex-col">
                 <div className="flex justify-between items-center mb-2">
-                  <h2 className="text-lg font-semibold text-gray-800">Parameter Trend Comparison</h2>
+                  <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200">Parameter Trend Comparison</h2>
                   {/* Parameter is picked by clicking a card above - no
                       separate selector here, just a label confirming which
                       one this chart (and Technical Details, and Agent
                       Assessment) is currently showing. */}
-                  <span className="bg-indigo-50 text-indigo-700 text-xs font-semibold px-2.5 py-1 rounded-md border border-indigo-100">
+                  <span className="bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 text-xs font-semibold px-2.5 py-1 rounded-md border border-indigo-100 dark:border-indigo-800">
                     {activeParamObj.label}
                   </span>
                 </div>
-                <p className="text-xs text-gray-400 mb-4">
+                <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">
                   The dashed gold line is what an ideal batch looked like at this same point in time.
                 </p>
                 {/* Always rendered here (not inside the Agent Assessment /
@@ -619,14 +623,14 @@ export default function ProcessMonitoring() {
                     "Current" and "Predicted" show two different windows in
                     time, not the same number twice. */}
                 <div className="flex flex-wrap items-center gap-2 mb-4">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium bg-gray-50 text-gray-600 border border-gray-200 rounded-full px-3 py-1">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-700 rounded-full px-3 py-1">
                     Current Range
-                    <span className="font-bold text-gray-800">{activeParamObj.lowerLimit} - {activeParamObj.upperLimit} {activeParamObj.unit}</span>
+                    <span className="font-bold text-gray-800 dark:text-gray-200">{activeParamObj.lowerLimit} - {activeParamObj.upperLimit} {activeParamObj.unit}</span>
                   </span>
                   {activeParamObj.prediction && (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-full px-3 py-1">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800 rounded-full px-3 py-1">
                       Predicted Range
-                      <span className="font-bold text-indigo-800">
+                      <span className="font-bold text-indigo-800 dark:text-indigo-300">
                         {activeParamObj.prediction.lowerLimit} - {activeParamObj.prediction.upperLimit} {activeParamObj.unit}
                       </span>
                     </span>
@@ -635,19 +639,19 @@ export default function ProcessMonitoring() {
                 <div className="h-80 w-full relative">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
-                      <XAxis dataKey="elapsed_minutes" stroke="#9ca3af" fontSize={12} tickMargin={10} minTickGap={20} label={{ value: 'Elapsed minutes', position: 'insideBottom', offset: -3, fontSize: 11 }} />
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chart.grid} />
+                      <XAxis dataKey="elapsed_minutes" stroke={chart.axis} fontSize={12} tickMargin={10} minTickGap={20} label={{ value: 'Elapsed minutes', position: 'insideBottom', offset: -3, fontSize: 11 }} />
                       <YAxis
                         domain={['dataMin - ' + (activeParamObj.upperLimit - activeParamObj.lowerLimit) * 0.2, 'dataMax + ' + (activeParamObj.upperLimit - activeParamObj.lowerLimit) * 0.2]}
-                        stroke="#6b7280"
+                        stroke={chart.axis}
                         fontSize={12}
                         tickFormatter={(val) => (typeof val === 'number' ? val.toFixed(1) : val)}
                       />
-                      <Tooltip contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-                      <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px', paddingBottom: '10px' }} />
-                      <ReferenceArea y1={activeParamObj.lowerLimit} y2={activeParamObj.upperLimit} fill="#10b981" fillOpacity={0.08} />
-                      <Line type="monotone" dataKey={activeParamKey} name={`Current ${activeParamObj.label}`} stroke="#3b82f6" strokeWidth={2.5} dot={false} activeDot={{ r: 6 }} />
-                      <Line type="monotone" dataKey={`golden_${activeParamKey}`} name={`Golden Batch ${activeParamObj.label}`} stroke="#eab308" strokeWidth={2} strokeDasharray="5 5" dot={false} />
+                      <Tooltip contentStyle={{ borderRadius: '8px', backgroundColor: chart.tooltipBg, border: `1px solid ${chart.tooltipBorder}`, color: chart.tooltipText, boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} labelStyle={{ color: chart.tooltipText }} />
+                      <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px', paddingBottom: '10px', color: chart.legendText }} />
+                      <ReferenceArea y1={activeParamObj.lowerLimit} y2={activeParamObj.upperLimit} fill={chart.positive} fillOpacity={0.08} />
+                      <Line type="monotone" dataKey={activeParamKey} name={`Current ${activeParamObj.label}`} stroke={chart.primary} strokeWidth={2.5} dot={false} activeDot={{ r: 6 }} />
+                      <Line type="monotone" dataKey={`golden_${activeParamKey}`} name={`Golden Batch ${activeParamObj.label}`} stroke={chart.reference} strokeWidth={2} strokeDasharray="5 5" dot={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -657,14 +661,14 @@ export default function ProcessMonitoring() {
                   Technical Details below rather than competing for space
                   in the immediately-visible Agent Assessment column. */}
               {paramConfig.length > 0 && historyRows.length > 0 && (
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-                  <h2 className="text-sm font-semibold text-gray-800 mb-3">
-                    History <span className="text-xs font-normal text-gray-400">(last {HISTORY_MINUTES} min)</span>
+                <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+                  <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-3">
+                    History <span className="text-xs font-normal text-gray-400 dark:text-gray-500">(last {HISTORY_MINUTES} min)</span>
                   </h2>
                   <div className="overflow-y-auto max-h-72">
                     <table className="w-full text-xs border-collapse">
                       <thead>
-                        <tr className="text-gray-400 text-2xs uppercase tracking-wide">
+                        <tr className="text-gray-400 dark:text-gray-500 text-2xs uppercase tracking-wide">
                           <th className="text-left font-semibold px-1.5 py-1">Min</th>
                           {paramConfig.map((cfg) => (
                             <th key={cfg.key} className="text-right font-semibold px-1.5 py-1">{cfg.label}</th>
@@ -673,8 +677,8 @@ export default function ProcessMonitoring() {
                       </thead>
                       <tbody>
                         {historyRows.map((row, idx) => (
-                          <tr key={row.elapsed_minutes} className={idx === 0 ? 'bg-indigo-50' : ''}>
-                            <td className={`px-1.5 py-1 font-medium ${idx === 0 ? 'text-indigo-700' : 'text-gray-500'}`}>{row.elapsed_minutes}</td>
+                          <tr key={row.elapsed_minutes} className={idx === 0 ? 'bg-indigo-50 dark:bg-indigo-900/30' : ''}>
+                            <td className={`px-1.5 py-1 font-medium ${idx === 0 ? 'text-indigo-700 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'}`}>{row.elapsed_minutes}</td>
                             {paramConfig.map((cfg) => {
                               const status = statusAt(row, cfg);
                               const value = row[cfg.key as keyof NormalizedPoint] as number;
@@ -682,7 +686,7 @@ export default function ProcessMonitoring() {
                                 <td
                                   key={cfg.key}
                                   className={`px-1.5 py-1 text-right ${
-                                    status === 'critical' ? 'text-red-600 font-semibold' : status === 'warning' ? 'text-amber-600 font-medium' : 'text-gray-700'
+                                    status === 'critical' ? 'text-red-600 dark:text-red-400 font-semibold' : status === 'warning' ? 'text-amber-600 dark:text-amber-400 font-medium' : 'text-gray-700 dark:text-gray-300'
                                   }`}
                                 >
                                   {value.toFixed(2)}
@@ -697,10 +701,10 @@ export default function ProcessMonitoring() {
                 </div>
               )}
 
-              <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+              <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
                 <button
                   onClick={() => setShowTechnicalDetails((v) => !v)}
-                  className="w-full flex items-center justify-between text-xs font-semibold text-gray-500 uppercase tracking-wider"
+                  className="w-full flex items-center justify-between text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider"
                 >
                   <span className="flex items-center gap-2">
                     <Info size={14} className="text-blue-500" /> Technical Details ({activeParamObj.label})
@@ -708,26 +712,26 @@ export default function ProcessMonitoring() {
                   {showTechnicalDetails ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                 </button>
                 {showTechnicalDetails && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 mt-4 pt-4 border-t border-gray-100">
-                    <div className="bg-gray-50 border border-gray-100 p-3 rounded-lg flex flex-col items-center justify-center">
-                      <span className="text-xs text-gray-500 mb-1">Average</span>
-                      <span className="font-semibold text-gray-900">{stats.avg}</span>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
+                    <div className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-800 p-3 rounded-lg flex flex-col items-center justify-center">
+                      <span className="text-xs text-gray-500 dark:text-gray-400 mb-1">Average</span>
+                      <span className="font-semibold text-gray-900 dark:text-gray-100">{stats.avg}</span>
                     </div>
-                    <div className="bg-gray-50 border border-gray-100 p-3 rounded-lg flex flex-col items-center justify-center">
-                      <span className="text-xs text-gray-500 mb-1">Std Dev</span>
-                      <span className="font-semibold text-gray-900">{stats.stdDev}</span>
+                    <div className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-800 p-3 rounded-lg flex flex-col items-center justify-center">
+                      <span className="text-xs text-gray-500 dark:text-gray-400 mb-1">Std Dev</span>
+                      <span className="font-semibold text-gray-900 dark:text-gray-100">{stats.stdDev}</span>
                     </div>
-                    <div className="bg-gray-50 border border-gray-100 p-3 rounded-lg flex flex-col items-center justify-center">
-                      <span className="text-xs text-gray-500 mb-1">Variance</span>
-                      <span className="font-semibold text-gray-900">{stats.variance}</span>
+                    <div className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-800 p-3 rounded-lg flex flex-col items-center justify-center">
+                      <span className="text-xs text-gray-500 dark:text-gray-400 mb-1">Variance</span>
+                      <span className="font-semibold text-gray-900 dark:text-gray-100">{stats.variance}</span>
                     </div>
-                    <div className="bg-gray-50 border border-gray-100 p-3 rounded-lg flex flex-col items-center justify-center">
-                      <span className="text-xs text-gray-500 mb-1">Minimum</span>
-                      <span className="font-semibold text-gray-900">{stats.min}</span>
+                    <div className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-800 p-3 rounded-lg flex flex-col items-center justify-center">
+                      <span className="text-xs text-gray-500 dark:text-gray-400 mb-1">Minimum</span>
+                      <span className="font-semibold text-gray-900 dark:text-gray-100">{stats.min}</span>
                     </div>
-                    <div className="bg-gray-50 border border-gray-100 p-3 rounded-lg flex flex-col items-center justify-center">
-                      <span className="text-xs text-gray-500 mb-1">Maximum</span>
-                      <span className="font-semibold text-gray-900">{stats.max}</span>
+                    <div className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-800 p-3 rounded-lg flex flex-col items-center justify-center">
+                      <span className="text-xs text-gray-500 dark:text-gray-400 mb-1">Maximum</span>
+                      <span className="font-semibold text-gray-900 dark:text-gray-100">{stats.max}</span>
                     </div>
                   </div>
                 )}
@@ -738,10 +742,10 @@ export default function ProcessMonitoring() {
                 immediately visible with nothing competing above it. */}
             <div className="space-y-6">
               {activeAssessment ? (
-              <div className="bg-blue-50/50 rounded-lg shadow-sm border border-blue-100 p-6 h-fit">
+              <div className="bg-blue-50/50 dark:bg-blue-900/30 rounded-lg shadow-sm border border-blue-100 dark:border-blue-800 p-6 h-fit">
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                    <Bot className="text-blue-600" /> Agent Assessment
+                  <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                    <Bot className="text-blue-600 dark:text-blue-400" /> Agent Assessment
                   </h2>
                   <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${AGENT_STATUS_BADGE[assessmentAlertStatus]}`}>
                     {assessmentAlertStatus}
@@ -750,7 +754,7 @@ export default function ProcessMonitoring() {
 
                 {activeAssessment.trigger_type && (
                   <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <span className="text-2xs font-bold text-indigo-600 uppercase tracking-wider bg-indigo-50 border border-indigo-100 rounded px-2 py-1 inline-block">
+                    <span className="text-2xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-100 dark:border-indigo-800 rounded px-2 py-1 inline-block">
                       {TRIGGER_LABEL[activeAssessment.trigger_type]}
                     </span>
                     {/* Both modes render this panel identically otherwise -
@@ -764,8 +768,8 @@ export default function ProcessMonitoring() {
                           : 'This explanation is a deterministic template, not AI-generated.'}
                         className={`text-2xs font-bold uppercase tracking-wider rounded px-2 py-1 inline-flex items-center gap-1 border ${
                           activeAssessment.reasoning_source === 'llm'
-                            ? 'text-purple-700 bg-purple-50 border-purple-100'
-                            : 'text-gray-500 bg-gray-100 border-gray-200'
+                            ? 'text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30 border-purple-100 dark:border-purple-800'
+                            : 'text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
                         }`}
                       >
                         {activeAssessment.reasoning_source === 'llm' ? <Bot size={11} /> : <Info size={11} />}
@@ -780,13 +784,13 @@ export default function ProcessMonitoring() {
                     generated alongside urgency/root-cause/action, so this
                     line is never a bare template). */}
                 {activeAssessment.alert_summary && (
-                  <p className="text-sm font-semibold text-gray-900 leading-relaxed mb-4">{activeAssessment.alert_summary}</p>
+                  <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 leading-relaxed mb-4">{activeAssessment.alert_summary}</p>
                 )}
 
                 {/* 4: operational urgency - the agent's prioritization call, most prominent element after the summary. */}
                 {activeAssessment.urgency && (
                   <div className="mb-4">
-                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Urgency</div>
+                    <div className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Urgency</div>
                     <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${URGENCY_STYLE[activeAssessment.urgency]}`}>
                       {activeAssessment.urgency}
                     </span>
@@ -795,34 +799,34 @@ export default function ProcessMonitoring() {
 
                 {/* 3: why the alert fired, using only the deterministic evidence. */}
                 {activeAssessment.trigger_explanation && (
-                  <div className="mb-4 pt-4 border-t border-blue-100">
-                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Why This Alert Fired</div>
-                    <p className="text-sm text-gray-700 leading-relaxed">{activeAssessment.trigger_explanation}</p>
+                  <div className="mb-4 pt-4 border-t border-blue-100 dark:border-blue-800">
+                    <div className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Why This Alert Fired</div>
+                    <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{activeAssessment.trigger_explanation}</p>
                   </div>
                 )}
 
-                <div className="mb-4 pt-4 border-t border-blue-100">
-                  <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Current Deviation</div>
-                  <p className="text-sm text-gray-700 leading-relaxed">{activeAssessment.current_observation}</p>
+                <div className="mb-4 pt-4 border-t border-blue-100 dark:border-blue-800">
+                  <div className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Current Deviation</div>
+                  <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{activeAssessment.current_observation}</p>
                 </div>
 
                 {/* 5: time remaining + what's at stake if unaddressed. */}
-                <div className="mb-4 pt-4 border-t border-blue-100">
-                  <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Predicted Deviation</div>
+                <div className="mb-4 pt-4 border-t border-blue-100 dark:border-blue-800">
+                  <div className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Predicted Deviation</div>
                   {activeAssessment.predicted_observation ? (
                     <>
-                      <p className="text-sm text-gray-700 leading-relaxed">{activeAssessment.predicted_observation}</p>
+                      <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{activeAssessment.predicted_observation}</p>
                       {activeAssessment.time_to_breach_minutes != null && (
-                        <p className="text-xs text-amber-700 font-semibold mt-1.5">
+                        <p className="text-xs text-amber-700 dark:text-amber-400 font-semibold mt-1.5">
                           Estimated time to breach: ~{activeAssessment.time_to_breach_minutes} min
                         </p>
                       )}
                     </>
                   ) : (
-                    <p className="text-sm text-gray-400 italic">Forecast available once 30 min of history exist.</p>
+                    <p className="text-sm text-gray-400 dark:text-gray-500 italic">Forecast available once 30 min of history exist.</p>
                   )}
                   {activeAssessment.operational_impact && (
-                    <p className="text-sm text-gray-600 leading-relaxed mt-2 italic">{activeAssessment.operational_impact}</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed mt-2 italic">{activeAssessment.operational_impact}</p>
                   )}
                 </div>
 
@@ -830,15 +834,15 @@ export default function ProcessMonitoring() {
                     know what to do before drilling into why, per the agent's
                     alert-first design. */}
                 {activeAssessment.recommended_action && (
-                  <div className="mb-4 pt-4 border-t border-blue-100">
-                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Recommended Action</div>
+                  <div className="mb-4 pt-4 border-t border-blue-100 dark:border-blue-800">
+                    <div className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Recommended Action</div>
                     {/* whitespace-pre-line: the agent may return this as up to
                         3 short bullet lines separated by newlines - without
                         this, HTML would collapse them onto one run-on line. */}
-                    <p className="text-sm text-gray-800 font-medium leading-relaxed whitespace-pre-line">{activeAssessment.recommended_action}</p>
+                    <p className="text-sm text-gray-800 dark:text-gray-200 font-medium leading-relaxed whitespace-pre-line">{activeAssessment.recommended_action}</p>
                     {activeAssessment.recommendation_confidence_pct != null && (
                       <div className="mt-2 flex items-center gap-2 text-xs" title={activeAssessment.recommendation_confidence_explanation ?? undefined}>
-                        <span className="font-bold text-gray-400 uppercase tracking-wider">Recommendation Confidence</span>
+                        <span className="font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Recommendation Confidence</span>
                         <span className={`font-bold ${CONFIDENCE_STYLE[activeAssessment.recommendation_confidence_level ?? 'Low']}`}>
                           {activeAssessment.recommendation_confidence_level} ({activeAssessment.recommendation_confidence_pct}%)
                         </span>
@@ -851,12 +855,12 @@ export default function ProcessMonitoring() {
                     fault-signature candidates - states plainly when nothing
                     fits well rather than forcing a diagnosis. */}
                 {activeAssessment.likely_root_cause && (
-                  <div className="mb-4 pt-4 border-t border-blue-100">
-                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Likely Root Cause</div>
-                    <p className="text-sm text-gray-700 leading-relaxed">{activeAssessment.likely_root_cause}</p>
+                  <div className="mb-4 pt-4 border-t border-blue-100 dark:border-blue-800">
+                    <div className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Likely Root Cause</div>
+                    <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{activeAssessment.likely_root_cause}</p>
                     {activeAssessment.root_cause_confidence_pct != null && (
                       <div className="mt-2 flex items-center gap-2 text-xs" title={activeAssessment.root_cause_confidence_explanation ?? undefined}>
-                        <span className="font-bold text-gray-400 uppercase tracking-wider">Root Cause Confidence</span>
+                        <span className="font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Root Cause Confidence</span>
                         <span className={`font-bold ${CONFIDENCE_STYLE[activeAssessment.root_cause_confidence_level ?? 'Low']}`}>
                           {activeAssessment.root_cause_confidence_level} ({activeAssessment.root_cause_confidence_pct}%)
                         </span>
@@ -866,18 +870,18 @@ export default function ProcessMonitoring() {
                 )}
 
                 {activeAssessment.confidence && (
-                  <div className="pt-4 border-t border-blue-100 flex items-center justify-between text-xs">
-                    <span className="font-bold text-gray-400 uppercase tracking-wider">Confidence</span>
+                  <div className="pt-4 border-t border-blue-100 dark:border-blue-800 flex items-center justify-between text-xs">
+                    <span className="font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Confidence</span>
                     <span className={`font-bold ${CONFIDENCE_STYLE[activeAssessment.confidence]}`}>{activeAssessment.confidence}</span>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="bg-blue-50/50 rounded-lg shadow-sm border border-blue-100 p-6 h-fit">
-                <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2 mb-4">
-                  <Info className="text-blue-600" /> What This Means
+              <div className="bg-blue-50/50 dark:bg-blue-900/30 rounded-lg shadow-sm border border-blue-100 dark:border-blue-800 p-6 h-fit">
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2 mb-4">
+                  <Info className="text-blue-600 dark:text-blue-400" /> What This Means
                 </h2>
-                <div className={`p-4 rounded-xl border ${activeParamObj.status === 'normal' ? 'bg-white border-gray-200 text-gray-700' : activeParamObj.status === 'warning' ? 'bg-yellow-50 border-yellow-200 text-yellow-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
+                <div className={`p-4 rounded-xl border ${activeParamObj.status === 'normal' ? 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300' : activeParamObj.status === 'warning' ? 'bg-yellow-50 dark:bg-yellow-900/30 border-yellow-200 dark:border-yellow-800 text-yellow-800 dark:text-yellow-300' : 'bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800 text-red-800 dark:text-red-300'}`}>
                   <p className="text-sm leading-relaxed font-medium">
                     {(() => {
                       const diff = (activeParamObj.current - activeParamObj.golden).toFixed(2);
@@ -890,9 +894,9 @@ export default function ProcessMonitoring() {
                       return `${activeParamObj.label} has moved outside the expected range (${sign}${diff} ${activeParamObj.unit} from ideal).`;
                     })()}
                   </p>
-                  <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-gray-500 uppercase tracking-widest pt-4 border-t border-gray-100/30">
+                  <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest pt-4 border-t border-gray-100/30 dark:border-gray-800">
                     Expected range right now:
-                    <span className="bg-white/50 px-2 py-0.5 rounded border border-gray-200/50">
+                    <span className="bg-white/50 dark:bg-gray-900 px-2 py-0.5 rounded border border-gray-200/50 dark:border-gray-700">
                       {activeParamObj.lowerLimit} - {activeParamObj.upperLimit} {activeParamObj.unit}
                     </span>
                   </div>

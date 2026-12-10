@@ -18,6 +18,7 @@ import {
   type DcuEntity, type DcuUnitDetail,
 } from '../../lib/dcuApi';
 import { stripUnitPrefix } from '../../lib/dcuFormat';
+import { DcuSelect } from '../../components/DcuSelect';
 
 export default function DcuSettings() {
   const [drums, setDrums] = useState<DcuEntity[]>([]);
@@ -127,78 +128,74 @@ export default function DcuSettings() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">DCU Settings</h1>
-        <p className="text-sm text-gray-500 mt-1">
+        <h1 className="text-2xl font-bold font-dcuDisplay text-dcu-slate-900 dark:text-dcu-slate-50">DCU Settings</h1>
+        <p className="text-sm text-dcu-slate-500 dark:text-dcu-slate-400 mt-1">
           Create a new DCU, or force a specific fault onto an existing drum's next cycle - for testing Process Monitoring, KPIs, and the Alert Inbox against a known scenario.
         </p>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
-        <h2 className="text-sm font-bold text-gray-700 flex items-center gap-2">
-          <Plus size={16} className="text-blue-600" /> Create New DCU
+      <div className="bg-white dark:bg-dcu-slate-900 rounded-dcu-card border border-dcu-slate-200 dark:border-dcu-slate-700 p-6 space-y-4">
+        <h2 className="text-sm font-bold text-dcu-slate-700 dark:text-dcu-slate-200 flex items-center gap-2">
+          <Plus size={16} className="text-dcu-steel-600 dark:text-dcu-steel-400" /> Create New DCU
         </h2>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-dcu-slate-500 dark:text-dcu-slate-400">
           Spins up a brand-new, fully independent DCU - its own Furnace-01, Fractionator-01, Drum-A, and Drum-B, with their own telemetry, cycles, alerts, KPIs, and ML predictions. Auto-assigned the next unit ID.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="text-xs font-semibold text-gray-500 block mb-1">Drum-A Starting Fault</label>
-            <select
+            <label className="text-xs font-semibold text-dcu-slate-500 dark:text-dcu-slate-400 block mb-1">Drum-A Starting Fault</label>
+            <DcuSelect
+              className="w-full"
               value={drumAFault}
-              onChange={(e) => setDrumAFault(e.target.value)}
-              className="w-full bg-gray-50 border border-gray-200 text-sm text-gray-700 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Auto (random)</option>
-              {faults.map((f) => <option key={f} value={f}>{f}</option>)}
-            </select>
+              onChange={setDrumAFault}
+              options={[{ value: '', label: 'Auto (random)' }, ...faults.map((f) => ({ value: f, label: f }))]}
+            />
           </div>
           <div>
-            <label className="text-xs font-semibold text-gray-500 block mb-1">Drum-B Starting Fault</label>
-            <select
+            <label className="text-xs font-semibold text-dcu-slate-500 dark:text-dcu-slate-400 block mb-1">Drum-B Starting Fault</label>
+            <DcuSelect
+              className="w-full"
               value={drumBFault}
-              onChange={(e) => setDrumBFault(e.target.value)}
-              className="w-full bg-gray-50 border border-gray-200 text-sm text-gray-700 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Auto (random)</option>
-              {faults.map((f) => <option key={f} value={f}>{f}</option>)}
-            </select>
+              onChange={setDrumBFault}
+              options={[{ value: '', label: 'Auto (random)' }, ...faults.map((f) => ({ value: f, label: f }))]}
+            />
           </div>
         </div>
 
-        {createUnitError && <p className="text-xs text-red-600">{createUnitError}</p>}
-        {createUnitConfirmation && <p className="text-xs text-emerald-600 font-medium">{createUnitConfirmation}</p>}
+        {createUnitError && <p className="text-xs text-dcu-red-600 dark:text-dcu-red-400">{createUnitError}</p>}
+        {createUnitConfirmation && <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">{createUnitConfirmation}</p>}
 
         <button
           onClick={handleCreateUnit}
           disabled={creatingUnit}
-          className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-wait"
+          className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold text-white bg-dcu-steel-600 hover:bg-dcu-steel-700 transition-colors disabled:opacity-50 disabled:cursor-wait"
         >
           {creatingUnit ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
           Create DCU
         </button>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
-        <h2 className="text-sm font-bold text-gray-700 mb-1 flex items-center gap-2">
-          <Factory size={16} className="text-gray-400" /> Manage DCU Units
+      <div className="bg-white dark:bg-dcu-slate-900 rounded-dcu-card border border-dcu-slate-200 dark:border-dcu-slate-700 p-6">
+        <h2 className="text-sm font-bold text-dcu-slate-700 dark:text-dcu-slate-200 mb-1 flex items-center gap-2">
+          <Factory size={16} className="text-dcu-slate-400 dark:text-dcu-slate-500" /> Manage DCU Units
         </h2>
-        <p className="text-xs text-gray-500 mb-4">
+        <p className="text-xs text-dcu-slate-500 dark:text-dcu-slate-400 mb-4">
           Units created here can be deleted (click Delete twice to confirm). Auto-seeded units (DCU-1, DCU-2) are protected.
         </p>
-        {deleteError && <p className="text-xs text-red-600 mb-3">{deleteError}</p>}
+        {deleteError && <p className="text-xs text-dcu-red-600 dark:text-dcu-red-400 mb-3">{deleteError}</p>}
         {unitsLoading ? (
-          <p className="text-sm text-gray-500">Loading...</p>
+          <p className="text-sm text-dcu-slate-500 dark:text-dcu-slate-400">Loading...</p>
         ) : units.length === 0 ? (
-          <p className="text-sm text-gray-500">No units found.</p>
+          <p className="text-sm text-dcu-slate-500 dark:text-dcu-slate-400">No units found.</p>
         ) : (
           <div className="space-y-2">
             {units.map((u) => (
-              <div key={u.unit_id} className="flex items-center justify-between flex-wrap gap-y-2 border border-gray-100 rounded-lg px-4 py-3">
+              <div key={u.unit_id} className="flex items-center justify-between flex-wrap gap-y-2 border border-dcu-slate-100 dark:border-dcu-slate-800 rounded-lg px-4 py-3">
                 <div className="flex items-center gap-3 flex-wrap min-w-0">
-                  <span className="text-sm font-semibold text-gray-800">{u.unit_id}</span>
+                  <span className="text-sm font-semibold text-dcu-slate-800 dark:text-dcu-slate-100">{u.unit_id}</span>
                   <span className={`px-2 py-0.5 rounded-full text-2xs font-bold border shrink-0 ${
-                    u.source === 'auto' ? 'bg-gray-100 text-gray-600 border-gray-200' : 'bg-indigo-50 text-indigo-700 border-indigo-100'
+                    u.source === 'auto' ? 'bg-dcu-slate-100 dark:bg-dcu-slate-800 text-dcu-slate-600 dark:text-dcu-slate-400 border-dcu-slate-200 dark:border-dcu-slate-700' : 'bg-dcu-steel-50 dark:bg-dcu-steel-900/30 text-dcu-steel-700 dark:text-dcu-steel-400 border-dcu-steel-100 dark:border-dcu-steel-800'
                   }`}>
                     {u.source === 'auto' ? 'Auto-seeded' : 'Manually created'}
                   </span>
@@ -209,8 +206,8 @@ export default function DcuSettings() {
                     disabled={deletingUnitId === u.unit_id}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors disabled:opacity-50 shrink-0 ${
                       confirmDeleteUnitId === u.unit_id
-                        ? 'text-white bg-red-600 border-red-600 hover:bg-red-700'
-                        : 'text-red-600 border-red-200 bg-red-50 hover:bg-red-100'
+                        ? 'text-white bg-dcu-red-600 border-dcu-red-600 hover:bg-dcu-red-700'
+                        : 'text-dcu-red-600 dark:text-dcu-red-400 border-dcu-red-200 dark:border-dcu-red-800 bg-dcu-red-50 dark:bg-dcu-red-900/30 hover:bg-dcu-red-100 hover:dark:bg-dcu-red-900/40'
                     }`}
                   >
                     <Trash2 size={12} /> {confirmDeleteUnitId === u.unit_id ? 'Confirm Delete?' : 'Delete'}
@@ -222,60 +219,53 @@ export default function DcuSettings() {
         )}
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
-        <h2 className="text-sm font-bold text-gray-700 flex items-center gap-2">
-          <Zap size={16} className="text-blue-600" /> Force Next-Cycle Fault
+      <div className="bg-white dark:bg-dcu-slate-900 rounded-dcu-card border border-dcu-slate-200 dark:border-dcu-slate-700 p-6 space-y-4">
+        <h2 className="text-sm font-bold text-dcu-slate-700 dark:text-dcu-slate-200 flex items-center gap-2">
+          <Zap size={16} className="text-dcu-steel-600 dark:text-dcu-steel-400" /> Force Next-Cycle Fault
         </h2>
 
         {loading ? (
-          <p className="text-sm text-gray-500 flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Loading drums...</p>
+          <p className="text-sm text-dcu-slate-500 dark:text-dcu-slate-400 flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Loading drums...</p>
         ) : loadError ? (
-          <p className="text-sm text-red-600">{loadError}</p>
+          <p className="text-sm text-dcu-red-600 dark:text-dcu-red-400">{loadError}</p>
         ) : (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-gray-500 block mb-1">Drum</label>
-                <select
+                <label className="text-xs font-semibold text-dcu-slate-500 dark:text-dcu-slate-400 block mb-1">Drum</label>
+                <DcuSelect
+                  className="w-full"
                   value={selectedDrumId}
-                  onChange={(e) => setSelectedDrumId(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 text-sm text-gray-700 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  {Object.entries(
+                  onChange={setSelectedDrumId}
+                  groups={Object.entries(
                     drums.reduce<Record<string, DcuEntity[]>>((groups, d) => {
                       (groups[d.unit_id ?? ''] ??= []).push(d);
                       return groups;
                     }, {}),
-                  ).map(([unitId, unitDrums]) => (
-                    <optgroup key={unitId} label={unitId}>
-                      {unitDrums.map((d) => (
-                        <option key={d.entity_id} value={d.entity_id}>{stripUnitPrefix(d.entity_id)}</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
+                  ).map(([unitId, unitDrums]) => ({
+                    label: unitId,
+                    options: unitDrums.map((d) => ({ value: d.entity_id, label: stripUnitPrefix(d.entity_id) })),
+                  }))}
+                />
               </div>
               <div>
-                <label className="text-xs font-semibold text-gray-500 block mb-1">Fault to Force</label>
-                <select
+                <label className="text-xs font-semibold text-dcu-slate-500 dark:text-dcu-slate-400 block mb-1">Fault to Force</label>
+                <DcuSelect
+                  className="w-full"
                   value={selectedFault}
-                  onChange={(e) => setSelectedFault(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 text-sm text-gray-700 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  {faults.map((f) => (
-                    <option key={f} value={f}>{f}</option>
-                  ))}
-                </select>
+                  onChange={setSelectedFault}
+                  options={faults.map((f) => ({ value: f, label: f }))}
+                />
               </div>
             </div>
 
-            {submitError && <p className="text-xs text-red-600">{submitError}</p>}
-            {confirmation && <p className="text-xs text-emerald-600 font-medium">{confirmation}</p>}
+            {submitError && <p className="text-xs text-dcu-red-600 dark:text-dcu-red-400">{submitError}</p>}
+            {confirmation && <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">{confirmation}</p>}
 
             <button
               onClick={handleForceFault}
               disabled={submitting || !selectedDrumId || !selectedFault}
-              className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-wait"
+              className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold text-white bg-dcu-steel-600 hover:bg-dcu-steel-700 transition-colors disabled:opacity-50 disabled:cursor-wait"
             >
               {submitting ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
               Force Fault on Next Cycle
@@ -284,27 +274,27 @@ export default function DcuSettings() {
         )}
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
-        <h2 className="text-sm font-bold text-gray-700 mb-4">Current Drum Cycles</h2>
+      <div className="bg-white dark:bg-dcu-slate-900 rounded-dcu-card border border-dcu-slate-200 dark:border-dcu-slate-700 p-6">
+        <h2 className="text-sm font-bold text-dcu-slate-700 dark:text-dcu-slate-200 mb-4">Current Drum Cycles</h2>
         {drums.length === 0 ? (
-          <p className="text-sm text-gray-500">No drums found.</p>
+          <p className="text-sm text-dcu-slate-500 dark:text-dcu-slate-400">No drums found.</p>
         ) : (
           <div className="space-y-2">
             {drums.map((d) => (
-              <div key={d.entity_id} className="flex items-center justify-between flex-wrap gap-y-2 border border-gray-100 rounded-lg px-4 py-3">
+              <div key={d.entity_id} className="flex items-center justify-between flex-wrap gap-y-2 border border-dcu-slate-100 dark:border-dcu-slate-800 rounded-lg px-4 py-3">
                 <div className="flex items-center gap-3 flex-wrap min-w-0">
-                  <span className="text-sm font-semibold text-gray-800 truncate">{d.unit_id} · {stripUnitPrefix(d.entity_id)}</span>
-                  <span className="px-2 py-0.5 rounded-full text-2xs font-bold border border-gray-200 bg-gray-50 text-gray-600 shrink-0">
+                  <span className="text-sm font-semibold text-dcu-slate-800 dark:text-dcu-slate-100 truncate">{d.unit_id} · {stripUnitPrefix(d.entity_id)}</span>
+                  <span className="px-2 py-0.5 rounded-full text-2xs font-bold border border-dcu-slate-200 dark:border-dcu-slate-700 bg-dcu-slate-50 dark:bg-dcu-slate-800 text-dcu-slate-600 dark:text-dcu-slate-400 shrink-0">
                     {d.phase.replace('_', ' ')}
                   </span>
-                  <span className="text-xs text-gray-500 shrink-0">Current cycle fault: {d.fault_label ?? '—'}</span>
+                  <span className="text-xs text-dcu-slate-500 dark:text-dcu-slate-400 shrink-0">Current cycle fault: {d.fault_label ?? '—'}</span>
                 </div>
-                <span className="text-xs text-gray-400 shrink-0">{d.elapsed_minutes} / {d.target_duration_minutes} min</span>
+                <span className="text-xs text-dcu-slate-400 dark:text-dcu-slate-500 shrink-0">{d.elapsed_minutes} / {d.target_duration_minutes} min</span>
               </div>
             ))}
           </div>
         )}
-        <p className="text-2xs text-gray-400 mt-3">
+        <p className="text-2xs text-dcu-slate-400 dark:text-dcu-slate-500 mt-3">
           A forced fault only applies once this drum's CURRENT cycle finishes and the next one begins - it never interrupts a cycle already in progress.
         </p>
       </div>

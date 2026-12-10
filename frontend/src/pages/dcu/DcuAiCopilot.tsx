@@ -64,35 +64,35 @@ export default function DcuAiCopilot() {
     <div className="max-w-5xl mx-auto h-[calc(100vh-8rem)] flex flex-col pt-2">
       <div className="mb-4 flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
-             <Cpu className="text-orange-600" /> DCU AI Assistant
+          <h1 className="text-2xl font-bold font-dcuDisplay text-dcu-slate-900 dark:text-dcu-slate-50 flex items-center gap-3">
+             <Cpu className="text-dcu-steel-600 dark:text-dcu-steel-400" /> DCU AI Assistant
           </h1>
-          <p className="text-sm text-gray-500 mt-1.5">Natural Language to Delayed Coker Unit Insights across all drums — illustrative simulated data</p>
+          <p className="text-sm text-dcu-slate-500 dark:text-dcu-slate-400 mt-1.5">Natural Language to Delayed Coker Unit Insights across all drums — illustrative simulated data</p>
         </div>
         <button
            onClick={handleNewChat}
-           className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold text-gray-700 border border-gray-300 bg-white hover:bg-gray-50 transition-colors shrink-0"
+           className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold text-dcu-slate-700 dark:text-dcu-slate-200 border border-dcu-slate-300 dark:border-dcu-slate-600 bg-white dark:bg-dcu-slate-900 hover:bg-dcu-slate-50 hover:dark:bg-dcu-slate-800 transition-colors shrink-0"
         >
            <MessageSquarePlus size={16} /> New Chat
         </button>
       </div>
 
-      <div className="flex-1 bg-white rounded-lg shadow-sm border border-gray-200 flex flex-col overflow-hidden">
+      <div className="flex-1 bg-white dark:bg-dcu-slate-900 rounded-lg shadow-sm border border-dcu-slate-200 dark:border-dcu-slate-700 flex flex-col overflow-hidden">
          <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto p-6 space-y-6">
             {messages.map((chat, idx) => (
                <div key={idx} className={`flex gap-4 ${chat.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
                   {chat.sender === 'ai' && (
-                     <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center text-orange-700 shrink-0">
+                     <div className="w-8 h-8 rounded-full bg-dcu-steel-100 dark:bg-dcu-steel-900/40 flex items-center justify-center text-dcu-steel-700 dark:text-dcu-steel-400 shrink-0">
                         <Bot size={18} />
                      </div>
                   )}
-                  <div className={`px-5 py-3.5 rounded-2xl max-w-[85%] sm:max-w-[75%] whitespace-pre-wrap text-sm leading-relaxed ${
-                     chat.sender === 'user' ? 'bg-orange-600 text-white rounded-br-sm shadow-sm' : 'bg-gray-50 text-gray-800 border border-gray-100 rounded-bl-sm shadow-sm'
+                  <div className={`px-5 py-3.5 rounded-dcu-card max-w-[85%] sm:max-w-[75%] whitespace-pre-wrap text-sm leading-relaxed ${
+                     chat.sender === 'user' ? 'bg-dcu-steel-600 text-white rounded-br-sm shadow-sm' : 'bg-dcu-slate-50 dark:bg-dcu-slate-800 text-dcu-slate-800 dark:text-dcu-slate-100 border border-dcu-slate-100 dark:border-dcu-slate-800 rounded-bl-sm shadow-sm'
                   }`}>
                      {chat.sender === 'ai' ? renderChatText(chat.text) : chat.text}
                   </div>
                   {chat.sender === 'user' && (
-                     <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-600 shrink-0">
+                     <div className="w-8 h-8 rounded-full bg-dcu-slate-200 dark:bg-dcu-slate-700 flex items-center justify-center text-dcu-slate-600 dark:text-dcu-slate-400 shrink-0">
                         <User size={18} />
                      </div>
                   )}
@@ -100,21 +100,21 @@ export default function DcuAiCopilot() {
             ))}
             {isSending && !streamingStarted && (
                <div className="flex gap-4 justify-start">
-                  <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center text-orange-700 shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-dcu-steel-100 dark:bg-dcu-steel-900/40 flex items-center justify-center text-dcu-steel-700 dark:text-dcu-steel-400 shrink-0">
                      <Bot size={18} />
                   </div>
-                  <div className="px-5 py-3.5 rounded-2xl rounded-bl-sm bg-gray-50 border border-gray-100 shadow-sm text-gray-400">
+                  <div className="px-5 py-3.5 rounded-dcu-card rounded-bl-sm bg-dcu-slate-50 dark:bg-dcu-slate-800 border border-dcu-slate-100 dark:border-dcu-slate-800 shadow-sm text-dcu-slate-400 dark:text-dcu-slate-500">
                      <Loader2 size={16} className="animate-spin" />
                   </div>
                </div>
             )}
          </div>
-         <div className="p-4 bg-gray-50 border-t border-gray-200">
-            <div className="flex items-center gap-3 bg-white p-2 rounded-lg border border-gray-300 shadow-sm focus-within:ring-2 focus-within:ring-orange-500 focus-within:border-orange-500">
+         <div className="p-4 bg-dcu-slate-50 dark:bg-dcu-slate-800 border-t border-dcu-slate-200 dark:border-dcu-slate-700">
+            <div className="flex items-center gap-3 bg-white dark:bg-dcu-slate-900 p-2 rounded-lg border border-dcu-slate-300 dark:border-dcu-slate-600 shadow-sm focus-within:ring-2 focus-within:ring-dcu-steel-500 focus-within:border-dcu-steel-500">
                <input
                   ref={inputRef}
                   type="text"
-                  className="flex-1 bg-transparent px-3 py-1.5 outline-none text-gray-800 text-sm placeholder-gray-400"
+                  className="flex-1 bg-transparent px-3 py-1.5 outline-none text-dcu-slate-800 dark:text-dcu-slate-100 text-sm placeholder-dcu-slate-400 dark:placeholder-dcu-slate-500"
                   placeholder="Ask a DCU question... (e.g. Any drums in critical state right now?)"
                   value={inputVal}
                   onChange={(e) => setInputVal(e.target.value)}
@@ -123,7 +123,7 @@ export default function DcuAiCopilot() {
                />
                {isSending ? (
                   <button
-                     className="p-2 bg-gray-700 hover:bg-gray-800 text-white rounded-md transition-colors"
+                     className="p-2 bg-dcu-slate-900 hover:bg-dcu-slate-950 text-white rounded-md transition-colors"
                      onClick={handleStop}
                      title="Stop generating"
                      aria-label="Stop generating"
@@ -132,7 +132,7 @@ export default function DcuAiCopilot() {
                   </button>
                ) : (
                   <button
-                     className="p-2 bg-orange-600 hover:bg-orange-700 disabled:bg-orange-300 text-white rounded-md transition-colors"
+                     className="p-2 bg-dcu-slate-900 hover:bg-dcu-slate-950 disabled:bg-dcu-slate-300 text-white rounded-md transition-colors"
                      onClick={handleSend}
                      disabled={!inputVal.trim()}
                      aria-label="Send message"

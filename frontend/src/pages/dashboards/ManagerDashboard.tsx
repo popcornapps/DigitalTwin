@@ -5,9 +5,13 @@ import { useFilter } from '../../context/FilterContext';
 import { fetchPlantCurrentPeriodKpi, fetchRunningBatches, fetchAlerts, fetchBatches, fetchAllBatchKPIs } from '../../lib/api';
 import type { PlantPeriodKpi, DeviationAlert, BatchKPIs } from '../../lib/api';
 import { DashboardHeader, KPICard } from './DashboardShared';
+import { useTheme } from '../../context/ThemeContext';
+import { getPharmaChartPalette } from '../../lib/chartTheme';
 
 export default function ManagerDashboard() {
   const { selectedPlant, selectedProduct } = useFilter();
+  const { theme } = useTheme();
+  const chart = getPharmaChartPalette(theme === 'dark');
 
   // Real, backed by batch_kpis - a rollup query (mean OEE/Quality/Process
   // Stability across the plant's batches), not a stored column. Only the
@@ -135,42 +139,42 @@ export default function ManagerDashboard() {
 
       {/* 1. KPI Cards Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
-        <KPICard title="OEE (This Month)" value={thisMonthKpi ? `${thisMonthKpi.oee_pct}%` : '—'} trend="flat" trendValue={thisMonthKpi ? thisMonthKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Overall equipment effectiveness" icon={<BarChart3 />} color="text-blue-600" bg="bg-blue-50" note={thisMonthKpi ? periodKpiNote('Averaged', `${thisMonthKpi.oee_pct}%`, thisMonthKpi) : undefined} floatingTooltip />
-        <KPICard title="OEE (Today)" value={todayKpi ? `${todayKpi.oee_pct}%` : '—'} trend="flat" trendValue={todayKpi ? todayKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Overall equipment effectiveness" icon={<BarChart3 />} color="text-blue-600" bg="bg-blue-50" note={todayKpi ? periodKpiNote('Averaged', `${todayKpi.oee_pct}%`, todayKpi) : undefined} floatingTooltip />
-        <KPICard title="OEE (Current Shift)" value={currentShiftKpi ? `${currentShiftKpi.oee_pct}%` : '—'} trend="flat" trendValue={currentShiftKpi ? currentShiftKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Overall equipment effectiveness" icon={<BarChart3 />} color="text-blue-600" bg="bg-blue-50" note={currentShiftKpi ? periodKpiNote('Averaged', `${currentShiftKpi.oee_pct}%`, currentShiftKpi) : undefined} floatingTooltip />
-        <KPICard title="Quality Score (This Month)" value={thisMonthKpi ? `${thisMonthKpi.quality_score_pct}%` : '—'} trend="flat" trendValue={thisMonthKpi ? thisMonthKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Production quality" icon={<CheckCircle />} color="text-teal-600" bg="bg-teal-50" note={thisMonthKpi ? periodKpiNote('Averaged', `${thisMonthKpi.quality_score_pct}%`, thisMonthKpi) : undefined} floatingTooltip />
-        <KPICard title="Quality Score (Today)" value={todayKpi ? `${todayKpi.quality_score_pct}%` : '—'} trend="flat" trendValue={todayKpi ? todayKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Production quality" icon={<CheckCircle />} color="text-teal-600" bg="bg-teal-50" note={todayKpi ? periodKpiNote('Averaged', `${todayKpi.quality_score_pct}%`, todayKpi) : undefined} floatingTooltip />
-        <KPICard title="Quality Score (Current Shift)" value={currentShiftKpi ? `${currentShiftKpi.quality_score_pct}%` : '—'} trend="flat" trendValue={currentShiftKpi ? currentShiftKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Production quality" icon={<CheckCircle />} color="text-teal-600" bg="bg-teal-50" note={currentShiftKpi ? periodKpiNote('Averaged', `${currentShiftKpi.quality_score_pct}%`, currentShiftKpi) : undefined} floatingTooltip />
-        <KPICard title="Production (This Month)" value={thisMonthKpi ? `${thisMonthKpi.total_production_kg.toLocaleString()} kg` : '—'} trend="flat" trendValue={thisMonthKpi ? thisMonthKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Latest month in the data" icon={<Package />} color="text-indigo-600" bg="bg-indigo-50" note={thisMonthKpi ? periodKpiNote('Summed', `${thisMonthKpi.total_production_kg.toLocaleString()} kg`, thisMonthKpi) : undefined} floatingTooltip />
-        <KPICard title="Production (Today)" value={todayKpi ? `${todayKpi.total_production_kg.toLocaleString()} kg` : '—'} trend="flat" trendValue={todayKpi ? todayKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Latest day in the data" icon={<Package />} color="text-indigo-600" bg="bg-indigo-50" note={todayKpi ? periodKpiNote('Summed', `${todayKpi.total_production_kg.toLocaleString()} kg`, todayKpi) : undefined} floatingTooltip />
-        <KPICard title="Production (Current Shift)" value={currentShiftKpi ? `${currentShiftKpi.total_production_kg.toLocaleString()} kg` : '—'} trend="flat" trendValue={currentShiftKpi ? currentShiftKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Latest completed shift" icon={<Package />} color="text-indigo-600" bg="bg-indigo-50" note={currentShiftKpi ? periodKpiNote('Summed', `${currentShiftKpi.total_production_kg.toLocaleString()} kg`, currentShiftKpi) : undefined} floatingTooltip />
-        <KPICard title="Active Alerts" value={openAlerts ? String(openAlerts.length) : '—'} trend="flat" trendValue={openAlerts ? (criticalAlertCount > 0 ? `${criticalAlertCount} critical` : 'None critical') : 'Loading'} desc="Current operational warnings" icon={<AlertTriangle />} color="text-amber-600" bg="bg-amber-50" />
+        <KPICard title="OEE (This Month)" value={thisMonthKpi ? `${thisMonthKpi.oee_pct}%` : '—'} trend="flat" trendValue={thisMonthKpi ? thisMonthKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Overall equipment effectiveness" icon={<BarChart3 />} color="text-blue-600 dark:text-blue-400" bg="bg-blue-50 dark:bg-blue-900/30" note={thisMonthKpi ? periodKpiNote('Averaged', `${thisMonthKpi.oee_pct}%`, thisMonthKpi) : undefined} floatingTooltip />
+        <KPICard title="OEE (Today)" value={todayKpi ? `${todayKpi.oee_pct}%` : '—'} trend="flat" trendValue={todayKpi ? todayKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Overall equipment effectiveness" icon={<BarChart3 />} color="text-blue-600 dark:text-blue-400" bg="bg-blue-50 dark:bg-blue-900/30" note={todayKpi ? periodKpiNote('Averaged', `${todayKpi.oee_pct}%`, todayKpi) : undefined} floatingTooltip />
+        <KPICard title="OEE (Current Shift)" value={currentShiftKpi ? `${currentShiftKpi.oee_pct}%` : '—'} trend="flat" trendValue={currentShiftKpi ? currentShiftKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Overall equipment effectiveness" icon={<BarChart3 />} color="text-blue-600 dark:text-blue-400" bg="bg-blue-50 dark:bg-blue-900/30" note={currentShiftKpi ? periodKpiNote('Averaged', `${currentShiftKpi.oee_pct}%`, currentShiftKpi) : undefined} floatingTooltip />
+        <KPICard title="Quality Score (This Month)" value={thisMonthKpi ? `${thisMonthKpi.quality_score_pct}%` : '—'} trend="flat" trendValue={thisMonthKpi ? thisMonthKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Production quality" icon={<CheckCircle />} color="text-teal-600 dark:text-teal-400" bg="bg-teal-50 dark:bg-teal-900/30" note={thisMonthKpi ? periodKpiNote('Averaged', `${thisMonthKpi.quality_score_pct}%`, thisMonthKpi) : undefined} floatingTooltip />
+        <KPICard title="Quality Score (Today)" value={todayKpi ? `${todayKpi.quality_score_pct}%` : '—'} trend="flat" trendValue={todayKpi ? todayKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Production quality" icon={<CheckCircle />} color="text-teal-600 dark:text-teal-400" bg="bg-teal-50 dark:bg-teal-900/30" note={todayKpi ? periodKpiNote('Averaged', `${todayKpi.quality_score_pct}%`, todayKpi) : undefined} floatingTooltip />
+        <KPICard title="Quality Score (Current Shift)" value={currentShiftKpi ? `${currentShiftKpi.quality_score_pct}%` : '—'} trend="flat" trendValue={currentShiftKpi ? currentShiftKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Production quality" icon={<CheckCircle />} color="text-teal-600 dark:text-teal-400" bg="bg-teal-50 dark:bg-teal-900/30" note={currentShiftKpi ? periodKpiNote('Averaged', `${currentShiftKpi.quality_score_pct}%`, currentShiftKpi) : undefined} floatingTooltip />
+        <KPICard title="Production (This Month)" value={thisMonthKpi ? `${thisMonthKpi.total_production_kg.toLocaleString()} kg` : '—'} trend="flat" trendValue={thisMonthKpi ? thisMonthKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Latest month in the data" icon={<Package />} color="text-indigo-600 dark:text-indigo-400" bg="bg-indigo-50 dark:bg-indigo-900/30" note={thisMonthKpi ? periodKpiNote('Summed', `${thisMonthKpi.total_production_kg.toLocaleString()} kg`, thisMonthKpi) : undefined} floatingTooltip />
+        <KPICard title="Production (Today)" value={todayKpi ? `${todayKpi.total_production_kg.toLocaleString()} kg` : '—'} trend="flat" trendValue={todayKpi ? todayKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Latest day in the data" icon={<Package />} color="text-indigo-600 dark:text-indigo-400" bg="bg-indigo-50 dark:bg-indigo-900/30" note={todayKpi ? periodKpiNote('Summed', `${todayKpi.total_production_kg.toLocaleString()} kg`, todayKpi) : undefined} floatingTooltip />
+        <KPICard title="Production (Current Shift)" value={currentShiftKpi ? `${currentShiftKpi.total_production_kg.toLocaleString()} kg` : '—'} trend="flat" trendValue={currentShiftKpi ? currentShiftKpi.period_label : periodKpiError ? 'Error' : 'Loading'} desc="Latest completed shift" icon={<Package />} color="text-indigo-600 dark:text-indigo-400" bg="bg-indigo-50 dark:bg-indigo-900/30" note={currentShiftKpi ? periodKpiNote('Summed', `${currentShiftKpi.total_production_kg.toLocaleString()} kg`, currentShiftKpi) : undefined} floatingTooltip />
+        <KPICard title="Active Alerts" value={openAlerts ? String(openAlerts.length) : '—'} trend="flat" trendValue={openAlerts ? (criticalAlertCount > 0 ? `${criticalAlertCount} critical` : 'None critical') : 'Loading'} desc="Current operational warnings" icon={<AlertTriangle />} color="text-amber-600 dark:text-amber-400" bg="bg-amber-50 dark:bg-amber-900/30" />
       </div>
 
       {/* 2. Main content split grid (Chart + Side panels) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
         {/* CHARTS CONTAINER (Left 2/3) */}
-        <div className="lg:col-span-2 bg-white rounded-xl border border-gray-200 shadow-sm p-6 flex flex-col">
+        <div className="lg:col-span-2 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-6 flex flex-col">
           {/* Header area of Chart */}
           <div className="flex justify-between items-start mb-6">
             <div>
-              <h2 className="text-lg font-bold text-gray-900">OEE Trend (Last {RECENT_BATCH_TREND_COUNT} Batches)</h2>
-              <p className="text-xs text-gray-400 mt-0.5">Real OEE per completed batch vs. the golden batch reference</p>
+              <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">OEE Trend (Last {RECENT_BATCH_TREND_COUNT} Batches)</h2>
+              <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">Real OEE per completed batch vs. the golden batch reference</p>
             </div>
-            <div className="flex gap-4 text-sm bg-gray-50 border border-gray-100 rounded-lg p-3 shrink-0">
+            <div className="flex gap-4 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-800 rounded-lg p-3 shrink-0">
               <div>
-                <div className="text-gray-500 text-2xs font-bold uppercase tracking-wider">Recent Avg</div>
-                <div className="font-extrabold text-gray-900 text-sm">
+                <div className="text-gray-500 dark:text-gray-400 text-2xs font-bold uppercase tracking-wider">Recent Avg</div>
+                <div className="font-extrabold text-gray-900 dark:text-gray-100 text-sm">
                   {batchTrend && batchTrend.length > 0
                     ? `${(batchTrend.reduce((sum, p) => sum + p.current, 0) / batchTrend.length).toFixed(1)}%`
                     : '—'}
                 </div>
               </div>
-              <div className="w-px bg-gray-200"></div>
+              <div className="w-px bg-gray-200 dark:bg-gray-700"></div>
               <div>
-                <div className="text-gray-500 text-2xs font-bold uppercase tracking-wider">Recent Peak</div>
-                <div className="font-extrabold text-yellow-600 text-sm">
+                <div className="text-gray-500 dark:text-gray-400 text-2xs font-bold uppercase tracking-wider">Recent Peak</div>
+                <div className="font-extrabold text-yellow-600 dark:text-yellow-400 text-sm">
                   {batchTrend && batchTrend.length > 0
                     ? `${Math.max(...batchTrend.map((p) => p.current)).toFixed(1)}%`
                     : '—'}
@@ -182,10 +186,10 @@ export default function ManagerDashboard() {
           <div className="h-72 flex-1 min-h-[250px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={batchTrend ?? []}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chart.grid} />
                 <XAxis
                   dataKey="date"
-                  stroke="#9ca3af"
+                  stroke={chart.axis}
                   tickLine={false}
                   axisLine={false}
                   height={30}
@@ -194,20 +198,20 @@ export default function ManagerDashboard() {
                     const point = (batchTrend ?? [])[index];
                     return (
                       <g transform={`translate(${x},${y})`}>
-                        <text dy={16} textAnchor="middle" fontSize={10} fontWeight={600} fill="#6b7280">{point?.batchId}</text>
+                        <text dy={16} textAnchor="middle" fontSize={10} fontWeight={600} fill={chart.axis}>{point?.batchId}</text>
                       </g>
                     );
                   }}
                 />
-                <YAxis domain={[0, 100]} stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(val) => `${val}%`} />
+                <YAxis domain={[0, 100]} stroke={chart.axis} fontSize={12} tickLine={false} axisLine={false} tickFormatter={(val) => `${val}%`} />
                 <Tooltip
                   cursor={{ strokeDasharray: '3 3' }}
                   content={({ active, payload, label }) => {
                     if (!active || !payload || payload.length === 0) return null;
                     return (
-                      <div className="bg-white border border-gray-200 rounded-lg shadow-sm px-3 py-2.5 text-xs space-y-1.5 min-w-[160px]">
-                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-gray-100">
-                          <span className="font-bold text-gray-800">{label}</span>
+                      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm px-3 py-2.5 text-xs space-y-1.5 min-w-[160px]">
+                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-gray-100 dark:border-gray-800">
+                          <span className="font-bold text-gray-800 dark:text-gray-200">{label}</span>
                         </div>
                         <div className="space-y-1">
                           {payload.map((entry) => (
@@ -222,8 +226,8 @@ export default function ManagerDashboard() {
                   }}
                 />
                 <Legend iconType="circle" wrapperStyle={{ fontSize: '11px' }}/>
-                <Line type="monotone" dataKey="current" name="OEE" stroke="#3b82f6" strokeWidth={3} dot={false} />
-                <Line type="monotone" dataKey="best" name="Golden Batch OEE" stroke="#eab308" strokeWidth={2.5} dot={false} strokeDasharray="4 4" />
+                <Line type="monotone" dataKey="current" name="OEE" stroke={chart.primary} strokeWidth={3} dot={false} />
+                <Line type="monotone" dataKey="best" name="Golden Batch OEE" stroke={chart.reference} strokeWidth={2.5} dot={false} strokeDasharray="4 4" />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -232,29 +236,29 @@ export default function ManagerDashboard() {
         {/* SIDE PANELS (Right 1/3) */}
         <div className="flex flex-col gap-6">
           {/* Top Side Panel Card */}
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
-            <h2 className="text-sm font-bold text-gray-800 uppercase tracking-widest mb-4 flex items-center gap-2">
-              <Package className="text-indigo-500 h-5 w-5" /> Production Run Summary
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-6">
+            <h2 className="text-sm font-bold text-gray-800 dark:text-gray-200 uppercase tracking-widest mb-4 flex items-center gap-2">
+              <Package className="text-indigo-500 dark:text-indigo-400 h-5 w-5" /> Production Run Summary
             </h2>
             <div className="grid grid-cols-2 gap-y-4 gap-x-2 text-sm">
               <div>
-                <div className="text-gray-400 text-xs">Running Batches</div>
-                <div className="font-black text-gray-800 text-base mt-0.5">{runningBatchCount ?? '—'}</div>
+                <div className="text-gray-400 dark:text-gray-500 text-xs">Running Batches</div>
+                <div className="font-black text-gray-800 dark:text-gray-200 text-base mt-0.5">{runningBatchCount ?? '—'}</div>
               </div>
               <div>
-                <div className="text-gray-400 text-xs">Completed today</div>
-                <div className="font-black text-gray-800 text-base mt-0.5">{todayKpi ? todayKpi.batch_count : '—'}</div>
+                <div className="text-gray-400 dark:text-gray-500 text-xs">Completed today</div>
+                <div className="font-black text-gray-800 dark:text-gray-200 text-base mt-0.5">{todayKpi ? todayKpi.batch_count : '—'}</div>
               </div>
               <div>
-                <div className="text-gray-400 text-xs">Planned runs</div>
+                <div className="text-gray-400 dark:text-gray-500 text-xs">Planned runs</div>
                 {/* No scheduling/planning concept exists in the backend yet
                     (only completed-historical and currently-running batches)
                     - kept as a placeholder until that data model exists. */}
-                <div className="font-black text-gray-800 text-base mt-0.5">{plannedBatchesPerDay}</div>
+                <div className="font-black text-gray-800 dark:text-gray-200 text-base mt-0.5">{plannedBatchesPerDay}</div>
               </div>
               <div>
-                <div className="text-gray-400 text-xs">Active Shift</div>
-                <div className="font-extrabold text-blue-600 text-sm mt-0.5">{currentShiftKpi ? currentShiftKpi.period_label : '—'}</div>
+                <div className="text-gray-400 dark:text-gray-500 text-xs">Active Shift</div>
+                <div className="font-extrabold text-blue-600 dark:text-blue-400 text-sm mt-0.5">{currentShiftKpi ? currentShiftKpi.period_label : '—'}</div>
               </div>
             </div>
           </div>

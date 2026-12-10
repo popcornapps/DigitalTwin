@@ -4,7 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@700,500,400&display=swap" rel="stylesheet">
     <title>Digital Twin POC</title>
+    <script>
+      // Applies a previously-saved dark-mode choice before React mounts /
+      // stylesheets paint, so reloading in dark mode doesn't flash light first.
+      (function () {
+        try {
+          if (window.localStorage.getItem('theme-preference') === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

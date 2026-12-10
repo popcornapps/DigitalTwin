@@ -18,9 +18,9 @@ import type { Status } from '../lib/liveBatchConstants';
 const LAST_BATCH_STORAGE_KEY = 'kpiDeviationPrediction.selectedRunningBatchId';
 
 const STATUS_BADGE: Record<Status, string> = {
-  normal: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  warning: 'bg-amber-50 text-amber-700 border-amber-200',
-  critical: 'bg-red-50 text-red-700 border-red-200',
+  normal: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800',
+  warning: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800',
+  critical: 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800',
 };
 
 const STATUS_ICON: Record<Status, typeof CheckCircle2> = {
@@ -175,7 +175,7 @@ export default function KpiDeviationPrediction() {
   if (runningBatchesLoading) {
     return (
       <div className="max-w-7xl mx-auto space-y-4">
-        <div className="bg-white border border-gray-200 rounded-xl p-6 text-center text-sm text-gray-500">Loading running batches...</div>
+        <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading running batches...</div>
       </div>
     );
   }
@@ -183,9 +183,9 @@ export default function KpiDeviationPrediction() {
   if (runningBatchesError) {
     return (
       <div className="max-w-7xl mx-auto space-y-4">
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4">
-          <p className="text-sm font-semibold text-red-800">Could not load running batches</p>
-          <p className="text-xs text-red-700 mt-1 leading-relaxed">{runningBatchesError}</p>
+        <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl p-4">
+          <p className="text-sm font-semibold text-red-800 dark:text-red-300">Could not load running batches</p>
+          <p className="text-xs text-red-700 dark:text-red-400 mt-1 leading-relaxed">{runningBatchesError}</p>
         </div>
       </div>
     );
@@ -194,7 +194,7 @@ export default function KpiDeviationPrediction() {
   if (runningBatches.length === 0) {
     return (
       <div className="max-w-7xl mx-auto space-y-4">
-        <div className="bg-gray-50 border border-gray-200 rounded-xl p-6 text-center text-sm text-gray-500">No running batches right now.</div>
+        <div className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-6 text-center text-sm text-gray-500 dark:text-gray-400">No running batches right now.</div>
       </div>
     );
   }
@@ -203,16 +203,16 @@ export default function KpiDeviationPrediction() {
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Gauge className="text-blue-600" size={24} />
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+            <Gauge className="text-blue-600 dark:text-blue-400" size={24} />
             KPI Prediction & Deviation
           </h1>
           <div className="flex items-center gap-2 mt-1">
-            <p className="text-sm text-gray-500">Live telemetry for</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Live telemetry for</p>
             <select
               value={selectedRunningBatchId ?? ''}
               onChange={(e) => setSelectedRunningBatchId(e.target.value)}
-              className="bg-gray-50 border border-gray-200 text-sm text-gray-700 rounded font-medium px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+              className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-300 rounded font-medium px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
             >
               {runningBatches.map((b) => (
                 <option key={b.running_batch_id} value={b.running_batch_id}>
@@ -220,10 +220,10 @@ export default function KpiDeviationPrediction() {
                 </option>
               ))}
             </select>
-            {selectedRunningBatch && <p className="text-sm text-gray-500">at {selectedRunningBatch.plant}</p>}
+            {selectedRunningBatch && <p className="text-sm text-gray-500 dark:text-gray-400">at {selectedRunningBatch.plant}</p>}
           </div>
           {selectedRunningBatch && (
-            <p className="text-xs text-black mt-1 flex items-center font-medium gap-1.5 flex-wrap">
+            <p className="text-xs text-black dark:text-white mt-1 flex items-center font-medium gap-1.5 flex-wrap">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               live feed
               {tickIntervalSeconds != null && (
@@ -237,9 +237,9 @@ export default function KpiDeviationPrediction() {
         {/* Global switch (backend/app/live/ai_mode.py) - shared with Process
             Monitoring's own toggle, not a separate setting. */}
         <div className="flex flex-col items-end self-start">
-          <span className="text-2xs font-bold text-gray-400 uppercase tracking-wider mb-1">AI Analysis Mode</span>
+          <span className="text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">AI Analysis Mode</span>
           <div className="flex items-center gap-2">
-            <span className={`text-xs font-semibold transition-colors ${aiMode === 'static' ? 'text-gray-700' : 'text-gray-400'}`}>Static</span>
+            <span className={`text-xs font-semibold transition-colors ${aiMode === 'static' ? 'text-gray-700 dark:text-gray-300' : 'text-gray-400 dark:text-gray-500'}`}>Static</span>
             <button
               type="button"
               role="switch"
@@ -250,7 +250,7 @@ export default function KpiDeviationPrediction() {
                 ? 'Static: deterministic template reasoning, no LLM calls. Click to turn on Agent LLM Mode.'
                 : 'Agent LLM Mode: real AI agent reasoning. Click to turn off.'}
               className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 disabled:cursor-wait ${
-                aiMode === 'agent_llm' ? 'bg-indigo-600' : 'bg-gray-300'
+                aiMode === 'agent_llm' ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-white'
               }`}
             >
               <span
@@ -259,7 +259,7 @@ export default function KpiDeviationPrediction() {
                 }`}
               />
             </button>
-            <span className={`text-xs font-semibold transition-colors flex items-center gap-1 ${aiMode === 'agent_llm' ? 'text-indigo-700' : 'text-gray-400'}`}>
+            <span className={`text-xs font-semibold transition-colors flex items-center gap-1 ${aiMode === 'agent_llm' ? 'text-indigo-700 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'}`}>
               {aiModeUpdating && <Loader2 size={10} className="animate-spin" />}
               Agent
             </span>
@@ -268,16 +268,16 @@ export default function KpiDeviationPrediction() {
       </div>
 
       {waitingForHistory && (
-        <div className="bg-gray-50 border border-gray-200 rounded-xl p-6 text-center text-sm text-gray-500 flex items-center justify-center gap-2">
+        <div className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-6 text-center text-sm text-gray-500 dark:text-gray-400 flex items-center justify-center gap-2">
           <Clock size={16} />
           Waiting for 30 minutes of history before the first KPI forecast can be made ({selectedRunningBatch?.elapsed_minutes ?? 0}/30 min).
         </div>
       )}
 
       {predictionError && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4">
-          <p className="text-sm font-semibold text-red-800">Could not load KPI prediction</p>
-          <p className="text-xs text-red-700 mt-1 leading-relaxed">{predictionError}</p>
+        <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl p-4">
+          <p className="text-sm font-semibold text-red-800 dark:text-red-300">Could not load KPI prediction</p>
+          <p className="text-xs text-red-700 dark:text-red-400 mt-1 leading-relaxed">{predictionError}</p>
         </div>
       )}
 
@@ -294,25 +294,25 @@ export default function KpiDeviationPrediction() {
                 <button
                   key={kpi.key}
                   onClick={() => setSelectedKpiKey(kpi.key)}
-                  className={`text-left bg-white rounded-xl border p-4 transition-all ${
-                    isSelected ? 'border-blue-500 ring-2 ring-blue-50' : 'border-gray-200 hover:border-gray-300'
+                  className={`text-left bg-white dark:bg-gray-900 rounded-xl border p-4 transition-all ${
+                    isSelected ? 'border-blue-500 ring-2 ring-blue-50' : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 hover:dark:border-gray-600'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-2">
-                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wide">{kpi.label}</span>
+                    <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{kpi.label}</span>
                     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-bold border shrink-0 whitespace-nowrap ${STATUS_BADGE[kpi.status]}`}>
                       <Icon size={11} />
                       {STATUS_LABEL[kpi.status]}
                     </span>
                   </div>
-                  <span className="text-2xs font-bold text-gray-400 uppercase tracking-wider">Predicted</span>
-                  <p className="text-2xl font-bold text-gray-900">
+                  <span className="text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Predicted</span>
+                  <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">
                     {kpi.predicted_final.toFixed(decimals)}
-                    <span className="text-sm font-medium text-gray-400 ml-1">{kpi.unit}</span>
+                    <span className="text-sm font-medium text-gray-400 dark:text-gray-500 ml-1">{kpi.unit}</span>
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                     Golden Batch: {kpi.golden_final.toFixed(decimals)}{kpi.unit}
-                    <span className={kpi.deviation_pct < 0 ? 'text-red-600 font-semibold ml-1' : 'text-gray-500 ml-1'}>
+                    <span className={kpi.deviation_pct < 0 ? 'text-red-600 dark:text-red-400 font-semibold ml-1' : 'text-gray-500 dark:text-gray-400 ml-1'}>
                       ({kpi.deviation_pct > 0 ? '+' : ''}{kpi.deviation_pct.toFixed(1)}%)
                     </span>
                   </p>
@@ -322,30 +322,30 @@ export default function KpiDeviationPrediction() {
           </div>
 
           {selectedKpi && (
-            <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-5">
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-6 space-y-5">
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-lg font-bold text-gray-900">{selectedKpi.label} - Final Outcome Investigation</h2>
+                    <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">{selectedKpi.label} - Final Outcome Investigation</h2>
                     <span
                       title="Applies to the summary, explanation, recommendation, and impact below - all generated together in one pass"
                       className={`px-2 py-0.5 rounded-full text-2xs font-bold ${
-                        selectedKpi.reasoning_source === 'llm' ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-600'
+                        selectedKpi.reasoning_source === 'llm' ? 'bg-indigo-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400'
                       }`}
                     >
                       {selectedKpi.reasoning_source === 'llm' ? 'AI Generated' : 'Static Template'}
                     </span>
                   </div>
-                  <p className="text-sm text-gray-500 mt-1">
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                     Predicted final result for this batch · {prediction.elapsed_minutes} min elapsed so far
                   </p>
-                  <p className="text-sm text-gray-800 mt-2 font-medium">{selectedKpi.kpi_summary}</p>
+                  <p className="text-sm text-gray-800 dark:text-gray-200 mt-2 font-medium">{selectedKpi.kpi_summary}</p>
                 </div>
                 <div className="flex items-center gap-4">
                   <div className="text-right max-w-[220px]">
-                    <span className="text-2xs font-bold text-gray-400 uppercase tracking-wider block">Forecast Confidence</span>
+                    <span className="text-2xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider block">Forecast Confidence</span>
                     <span className={`text-sm font-bold ${CONFIDENCE_STYLE[selectedKpi.confidence]}`}>{selectedKpi.confidence}</span>
-                    <p className="text-2xs text-gray-500 leading-snug mt-0.5">{selectedKpi.confidence_reason}</p>
+                    <p className="text-2xs text-gray-500 dark:text-gray-400 leading-snug mt-0.5">{selectedKpi.confidence_reason}</p>
                   </div>
                   <button
                     type="button"
@@ -362,26 +362,26 @@ export default function KpiDeviationPrediction() {
               </div>
 
               <div>
-                <h3 className="text-sm font-bold text-gray-900 mb-2">Why</h3>
-                <p className="text-sm text-gray-700 leading-relaxed">{selectedKpi.deviation_explanation}</p>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 mb-2">Why</h3>
+                <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{selectedKpi.deviation_explanation}</p>
               </div>
 
               <div>
-                <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Contributing Process Parameters</h3>
+                <h3 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-2">Contributing Process Parameters</h3>
                 {selectedKpi.contributing_parameters.length === 0 ? (
-                  <p className="text-sm text-gray-500">No parameter is meaningfully deviating from its Golden Batch target right now.</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">No parameter is meaningfully deviating from its Golden Batch target right now.</p>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {selectedKpi.contributing_parameters.map((p) => (
-                      <div key={p.key} className="border border-gray-200 rounded-lg p-3">
+                      <div key={p.key} className="border border-gray-200 dark:border-gray-700 rounded-lg p-3">
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-semibold text-gray-800">{p.label}</span>
-                          <span className="text-sm font-bold text-gray-500">{DIRECTION_ARROW[p.direction]}</span>
+                          <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">{p.label}</span>
+                          <span className="text-sm font-bold text-gray-500 dark:text-gray-400">{DIRECTION_ARROW[p.direction]}</span>
                         </div>
-                        <p className="text-xs text-gray-500 mt-1">
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                           Actual: {p.current}{p.unit} vs Golden Batch: {p.golden}{p.unit}
                         </p>
-                        <p className="text-2xs text-gray-400 mt-1">Deviation score: {p.deviation_score}</p>
+                        <p className="text-2xs text-gray-400 dark:text-gray-500 mt-1">Deviation score: {p.deviation_score}</p>
                       </div>
                     ))}
                   </div>
@@ -395,15 +395,15 @@ export default function KpiDeviationPrediction() {
                   Monitoring's own History table. */}
               {prediction.history.length > 0 && (
                 <div>
-                  <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-                    Process Parameter History <span className="font-normal text-gray-400">(last {prediction.history.length} min)</span>
+                  <h3 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-2">
+                    Process Parameter History <span className="font-normal text-gray-400 dark:text-gray-500">(last {prediction.history.length} min)</span>
                   </h3>
-                  <div className="border border-gray-200 rounded-lg overflow-hidden">
+                  <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
                     <div className="overflow-auto max-h-64">
                       <table className="w-full text-xs border-collapse">
                         <thead>
-                          <tr className="text-gray-400 text-2xs uppercase tracking-wide bg-gray-50">
-                            <th className="text-left font-semibold px-3 py-2 sticky left-0 bg-gray-50">Min</th>
+                          <tr className="text-gray-400 dark:text-gray-500 text-2xs uppercase tracking-wide bg-gray-50 dark:bg-gray-800">
+                            <th className="text-left font-semibold px-3 py-2 sticky left-0 bg-gray-50 dark:bg-gray-800">Min</th>
                             <th className="text-right font-semibold px-3 py-2">Temperature (°C)</th>
                             <th className="text-right font-semibold px-3 py-2">Pressure (bar)</th>
                             <th className="text-right font-semibold px-3 py-2">Flow Rate (L/min)</th>
@@ -420,20 +420,20 @@ export default function KpiDeviationPrediction() {
                         </thead>
                         <tbody>
                           {prediction.history.map((row, idx) => (
-                            <tr key={row.elapsed_minutes} className={idx === 0 ? 'bg-indigo-50' : ''}>
-                              <td className={`px-3 py-1.5 font-medium sticky left-0 ${idx === 0 ? 'bg-indigo-50 text-indigo-700' : 'bg-white text-gray-500'}`}>{row.elapsed_minutes}</td>
-                              <td className="px-3 py-1.5 text-right text-gray-700">{row.temperature.toFixed(2)}</td>
-                              <td className="px-3 py-1.5 text-right text-gray-700">{row.process_pressure.toFixed(2)}</td>
-                              <td className="px-3 py-1.5 text-right text-gray-700">{row.flow_rate.toFixed(2)}</td>
-                              <td className="px-3 py-1.5 text-right text-gray-700">{row.agitator_rpm.toFixed(2)}</td>
-                              <td className="px-3 py-1.5 text-right text-gray-700">{row.inlet_air_humidity.toFixed(2)}</td>
-                              <td className="px-3 py-1.5 text-right text-gray-700">{row.exhaust_air_temp.toFixed(2)}</td>
-                              <td className="px-3 py-1.5 text-right text-gray-700">{row.filter_differential_pressure.toFixed(2)}</td>
-                              <td className="px-3 py-1.5 text-right text-gray-700">{row.shaker_vibration_frequency.toFixed(2)}</td>
-                              <td className="px-3 py-1.5 text-right text-gray-700">{row.product_bed_temp.toFixed(2)}</td>
-                              <td className="px-3 py-1.5 text-right text-gray-700">{row.chamber_differential_pressure.toFixed(2)}</td>
-                              <td className="px-3 py-1.5 text-right text-gray-700">{row.ahu_damper_position.toFixed(2)}</td>
-                              <td className="px-3 py-1.5 text-right text-gray-700">{row.compressed_air_pressure.toFixed(2)}</td>
+                            <tr key={row.elapsed_minutes} className={idx === 0 ? 'bg-indigo-50 dark:bg-indigo-900/30' : ''}>
+                              <td className={`px-3 py-1.5 font-medium sticky left-0 ${idx === 0 ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400' : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400'}`}>{row.elapsed_minutes}</td>
+                              <td className="px-3 py-1.5 text-right text-gray-700 dark:text-gray-300">{row.temperature.toFixed(2)}</td>
+                              <td className="px-3 py-1.5 text-right text-gray-700 dark:text-gray-300">{row.process_pressure.toFixed(2)}</td>
+                              <td className="px-3 py-1.5 text-right text-gray-700 dark:text-gray-300">{row.flow_rate.toFixed(2)}</td>
+                              <td className="px-3 py-1.5 text-right text-gray-700 dark:text-gray-300">{row.agitator_rpm.toFixed(2)}</td>
+                              <td className="px-3 py-1.5 text-right text-gray-700 dark:text-gray-300">{row.inlet_air_humidity.toFixed(2)}</td>
+                              <td className="px-3 py-1.5 text-right text-gray-700 dark:text-gray-300">{row.exhaust_air_temp.toFixed(2)}</td>
+                              <td className="px-3 py-1.5 text-right text-gray-700 dark:text-gray-300">{row.filter_differential_pressure.toFixed(2)}</td>
+                              <td className="px-3 py-1.5 text-right text-gray-700 dark:text-gray-300">{row.shaker_vibration_frequency.toFixed(2)}</td>
+                              <td className="px-3 py-1.5 text-right text-gray-700 dark:text-gray-300">{row.product_bed_temp.toFixed(2)}</td>
+                              <td className="px-3 py-1.5 text-right text-gray-700 dark:text-gray-300">{row.chamber_differential_pressure.toFixed(2)}</td>
+                              <td className="px-3 py-1.5 text-right text-gray-700 dark:text-gray-300">{row.ahu_damper_position.toFixed(2)}</td>
+                              <td className="px-3 py-1.5 text-right text-gray-700 dark:text-gray-300">{row.compressed_air_pressure.toFixed(2)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -445,17 +445,17 @@ export default function KpiDeviationPrediction() {
 
               <div
                 ref={recommendedActionRef}
-                className={`bg-indigo-50 border rounded-lg p-4 transition-shadow duration-300 ${
-                  highlightRecommendedAction ? 'border-indigo-400 ring-2 ring-indigo-300' : 'border-indigo-100'
+                className={`bg-indigo-50 dark:bg-indigo-900/30 border rounded-lg p-4 transition-shadow duration-300 ${
+                  highlightRecommendedAction ? 'border-indigo-400 dark:border-indigo-700 ring-2 ring-indigo-300 dark:ring-indigo-700' : 'border-indigo-100 dark:border-indigo-800'
                 }`}
               >
-                <h3 className="text-xs font-bold text-indigo-700 uppercase tracking-wider mb-1.5">Recommended Action</h3>
-                <p className="text-sm text-indigo-900 leading-relaxed">{selectedKpi.recommended_action}</p>
+                <h3 className="text-xs font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider mb-1.5">Recommended Action</h3>
+                <p className="text-sm text-indigo-900 dark:text-indigo-200 leading-relaxed">{selectedKpi.recommended_action}</p>
               </div>
 
               <div>
-                <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5">Operational Impact</h3>
-                <p className="text-sm text-gray-700 leading-relaxed">{selectedKpi.operational_impact}</p>
+                <h3 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1.5">Operational Impact</h3>
+                <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{selectedKpi.operational_impact}</p>
               </div>
             </div>
           )}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Sparkles } from 'lucide-react';
 import { fetchDcuAiMode, setDcuAiMode, type DcuAiMode } from '../lib/dcuApi';
 
 // DCU's OWN AI Analysis Mode switch (backend/app/dcu/ai_mode.py) - mirrors
@@ -27,9 +27,9 @@ export function DcuAiModeToggle() {
 
   return (
     <div className="flex flex-col items-end">
-      <span className="text-2xs font-bold text-gray-400 uppercase tracking-wider mb-1">AI Analysis Mode</span>
+      <span className="text-2xs font-bold text-dcu-slate-400 dark:text-dcu-slate-500 uppercase tracking-wider mb-1">AI Analysis Mode</span>
       <div className="flex items-center gap-2">
-        <span className={`text-xs font-semibold transition-colors ${mode === 'static' ? 'text-gray-700' : 'text-gray-400'}`}>Static</span>
+        <span className={`text-xs font-semibold transition-colors ${mode === 'static' ? 'text-dcu-slate-700 dark:text-dcu-slate-200' : 'text-dcu-slate-400 dark:text-dcu-slate-500'}`}>Static</span>
         <button
           type="button"
           role="switch"
@@ -40,7 +40,9 @@ export function DcuAiModeToggle() {
             ? 'Static: deterministic template reasoning, no LLM calls. Click to turn on Agent LLM Mode.'
             : 'Agent LLM Mode: real AI agent reasoning. Click to turn off.'}
           className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 disabled:cursor-wait ${
-            mode === 'agent_llm' ? 'bg-indigo-600' : 'bg-gray-300'
+            mode === 'agent_llm'
+              ? 'bg-dcu-steel-600 dark:bg-dcu-steel-500'
+              : 'bg-dcu-slate-300 dark:bg-dcu-slate-600 dark:border dark:border-white'
           }`}
         >
           <span
@@ -49,8 +51,8 @@ export function DcuAiModeToggle() {
             }`}
           />
         </button>
-        <span className={`text-xs font-semibold transition-colors flex items-center gap-1 ${mode === 'agent_llm' ? 'text-indigo-700' : 'text-gray-400'}`}>
-          {updating && <Loader2 size={10} className="animate-spin" />}
+        <span className={`text-xs font-semibold transition-colors flex items-center gap-1 ${mode === 'agent_llm' ? 'text-dcu-slate-900 dark:text-dcu-slate-50' : 'text-dcu-slate-400 dark:text-dcu-slate-500'}`}>
+          {updating ? <Loader2 size={10} className="animate-spin" /> : mode === 'agent_llm' && <Sparkles size={10} />}
           Agent
         </span>
       </div>
