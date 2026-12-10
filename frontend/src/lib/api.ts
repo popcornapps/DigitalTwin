@@ -44,7 +44,11 @@ async function parseJsonBody<T>(response: Response): Promise<T> {
 
 // Every route under API_BASE_URL is gated by a session cookie on the
 // backend (app/main.py, app/auth.py) - 'include' sends it along.
-async function fetchJson<T>(path: string): Promise<T> {
+// Exported for app.dcu's own lib/dcuApi.ts - pure HTTP plumbing with zero
+// pharma-specific logic, so it's shared as a generic utility rather than
+// duplicated (session-expiry handling in particular should stay single-
+// sourced). No pharma data/types are exported alongside it.
+export async function fetchJson<T>(path: string): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, { credentials: 'include' });
@@ -56,7 +60,22 @@ async function fetchJson<T>(path: string): Promise<T> {
   return parseJsonBody<T>(response);
 }
 
-async function postJson<T>(path: string, body?: unknown): Promise<T> {
+// No DCU/Pharma page needed a user-triggered DELETE until the DCU "Create/
+// Delete a DCU unit" Settings control - exported here (not duplicated in
+// dcuApi.ts) for the same reuse reasoning as fetchJson/postJson above.
+export async function deleteJson<T>(path: string): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { method: 'DELETE', credentials: 'include' });
+  } catch {
+    throw new ApiError('Could not reach the prediction API. Is the backend running? (.venv/bin/uvicorn app.main:app --port 8000, from backend/)');
+  }
+
+  await throwIfNotOk(response);
+  return parseJsonBody<T>(response);
+}
+
+export async function postJson<T>(path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
@@ -575,6 +594,7 @@ export async function streamCopilotMessage(
   history: CopilotHistoryTurn[],
   handlers: CopilotStreamHandlers,
   signal?: AbortSignal,
+  endpoint: string = '/copilot/chat',
 ): Promise<void> {
   // One internal controller aborts the fetch for ANY reason: the caller's
   // signal (Stop / New Chat) or our own idle-timeout watchdog.
@@ -600,7 +620,7 @@ export async function streamCopilotMessage(
   let response: Response;
   try {
     armIdleTimeout();
-    response = await fetch(`${API_BASE_URL}/copilot/chat`, {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },

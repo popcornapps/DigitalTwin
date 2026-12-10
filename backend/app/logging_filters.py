@@ -33,6 +33,12 @@ class SuppressHighFrequencyAccessLogs(logging.Filter):
         '/api/kpi-prediction/',  # KpiDeviationPrediction.tsx poll (every 3s)
         '/api/live-batches',  # bare (KpiDeviationPrediction.tsx poll) + /{id}/telemetry (ProcessMonitoring.tsx poll) + Settings.tsx (every 5s)
         '/api/alerts',  # ReviewDesk.tsx poll (every 3s) - GET only; POST acknowledge/reject still log
+        '/api/dcu/entities',  # bare list (DcuOperatorDashboard.tsx poll) + /{id}/telemetry, /{id}/golden-context,
+                               # /{id}/parameter-prediction, /{id}/kpi-prediction (DcuProcessMonitoring.tsx,
+                               # DcuKpiOverview.tsx, DcuOperatorDashboard.tsx polls)
+        '/api/dcu/alerts',  # DcuAlertInbox.tsx / DcuProcessMonitoring.tsx / DcuOperatorDashboard.tsx poll -
+                            # GET only; POST acknowledge/reject still log
+        '/api/dcu/kpis',  # DcuKpiOverview.tsx / DcuProcessMonitoring.tsx poll
     )
 
     def filter(self, record: logging.LogRecord) -> bool:

@@ -1,0 +1,173 @@
+{
+  "model_type": "RandomForestRegressor (native multi-output, 12 DCU parameters)",
+  "hyperparameters": {
+    "n_estimators": 300,
+    "max_depth": null
+  },
+  "random_state": 42,
+  "feature_columns": [
+    "furnace_inlet_temp_current",
+    "furnace_inlet_temp_mean_30",
+    "furnace_inlet_temp_std_30",
+    "furnace_inlet_temp_min_30",
+    "furnace_inlet_temp_max_30",
+    "furnace_inlet_temp_slope_30",
+    "furnace_outlet_temp_current",
+    "furnace_outlet_temp_mean_30",
+    "furnace_outlet_temp_std_30",
+    "furnace_outlet_temp_min_30",
+    "furnace_outlet_temp_max_30",
+    "furnace_outlet_temp_slope_30",
+    "furnace_tube_skin_temp_current",
+    "furnace_tube_skin_temp_mean_30",
+    "furnace_tube_skin_temp_std_30",
+    "furnace_tube_skin_temp_min_30",
+    "furnace_tube_skin_temp_max_30",
+    "furnace_tube_skin_temp_slope_30",
+    "furnace_feed_flow_rate_current",
+    "furnace_feed_flow_rate_mean_30",
+    "furnace_feed_flow_rate_std_30",
+    "furnace_feed_flow_rate_min_30",
+    "furnace_feed_flow_rate_max_30",
+    "furnace_feed_flow_rate_slope_30",
+    "fuel_gas_flow_rate_current",
+    "fuel_gas_flow_rate_mean_30",
+    "fuel_gas_flow_rate_std_30",
+    "fuel_gas_flow_rate_min_30",
+    "fuel_gas_flow_rate_max_30",
+    "fuel_gas_flow_rate_slope_30",
+    "feed_ccr_current",
+    "feed_ccr_mean_30",
+    "feed_ccr_std_30",
+    "feed_ccr_min_30",
+    "feed_ccr_max_30",
+    "feed_ccr_slope_30",
+    "feed_sulphur_content_current",
+    "feed_sulphur_content_mean_30",
+    "feed_sulphur_content_std_30",
+    "feed_sulphur_content_min_30",
+    "feed_sulphur_content_max_30",
+    "feed_sulphur_content_slope_30",
+    "fractionator_bottoms_temp_current",
+    "fractionator_bottoms_temp_mean_30",
+    "fractionator_bottoms_temp_std_30",
+    "fractionator_bottoms_temp_min_30",
+    "fractionator_bottoms_temp_max_30",
+    "fractionator_bottoms_temp_slope_30",
+    "drum_pressure_current",
+    "drum_pressure_mean_30",
+    "drum_pressure_std_30",
+    "drum_pressure_min_30",
+    "drum_pressure_max_30",
+    "drum_pressure_slope_30",
+    "drum_vapor_outlet_temp_current",
+    "drum_vapor_outlet_temp_mean_30",
+    "drum_vapor_outlet_temp_std_30",
+    "drum_vapor_outlet_temp_min_30",
+    "drum_vapor_outlet_temp_max_30",
+    "drum_vapor_outlet_temp_slope_30",
+    "drum_skin_temp_current",
+    "drum_skin_temp_mean_30",
+    "drum_skin_temp_std_30",
+    "drum_skin_temp_min_30",
+    "drum_skin_temp_max_30",
+    "drum_skin_temp_slope_30",
+    "drum_fill_level_current",
+    "drum_fill_level_mean_30",
+    "drum_fill_level_std_30",
+    "drum_fill_level_min_30",
+    "drum_fill_level_max_30",
+    "drum_fill_level_slope_30",
+    "elapsed_minutes",
+    "phase_index"
+  ],
+  "target_columns": [
+    "furnace_inlet_temp_target_30min",
+    "furnace_outlet_temp_target_30min",
+    "furnace_tube_skin_temp_target_30min",
+    "furnace_feed_flow_rate_target_30min",
+    "fuel_gas_flow_rate_target_30min",
+    "feed_ccr_target_30min",
+    "feed_sulphur_content_target_30min",
+    "fractionator_bottoms_temp_target_30min",
+    "drum_pressure_target_30min",
+    "drum_vapor_outlet_temp_target_30min",
+    "drum_skin_temp_target_30min",
+    "drum_fill_level_target_30min"
+  ],
+  "rolling_window_minutes": 30,
+  "forecast_horizon_minutes": 30,
+  "trained_on": "train + val splits combined",
+  "evaluated_on": "test split only",
+  "row_counts": {
+    "train": 8349,
+    "val": 1817,
+    "test": 1751
+  },
+  "test_metrics": [
+    {
+      "target": "furnace_inlet_temp_target_30min",
+      "MAE": 1.4795787359604013,
+      "R2": -0.016886176854964408
+    },
+    {
+      "target": "furnace_outlet_temp_target_30min",
+      "MAE": 1.2618246335427397,
+      "R2": -0.007279662464563463
+    },
+    {
+      "target": "furnace_tube_skin_temp_target_30min",
+      "MAE": 2.1275471159337536,
+      "R2": 0.7399560031316873
+    },
+    {
+      "target": "furnace_feed_flow_rate_target_30min",
+      "MAE": 0.44548136303064817,
+      "R2": -0.009439710408255086
+    },
+    {
+      "target": "fuel_gas_flow_rate_target_30min",
+      "MAE": 65.30381439177617,
+      "R2": 0.520399628626173
+    },
+    {
+      "target": "feed_ccr_target_30min",
+      "MAE": 1.108039425090425,
+      "R2": 0.19895463047604
+    },
+    {
+      "target": "feed_sulphur_content_target_30min",
+      "MAE": 0.31009680182752714,
+      "R2": 0.2071366347670428
+    },
+    {
+      "target": "fractionator_bottoms_temp_target_30min",
+      "MAE": 1.5369945935655809,
+      "R2": -0.009402017780036243
+    },
+    {
+      "target": "drum_pressure_target_30min",
+      "MAE": 0.037250871882733634,
+      "R2": 0.9958847343777638
+    },
+    {
+      "target": "drum_vapor_outlet_temp_target_30min",
+      "MAE": 3.4501851703788353,
+      "R2": 0.9954218940858098
+    },
+    {
+      "target": "drum_skin_temp_target_30min",
+      "MAE": 4.419458576051784,
+      "R2": 0.9978718363304647
+    },
+    {
+      "target": "drum_fill_level_target_30min",
+      "MAE": 1.7659221968399001,
+      "R2": 0.9864502267692034
+    }
+  ],
+  "mean_test_r2": 0.46658900175469703,
+  "sklearn_version": "1.9.0",
+  "trained_at": "2026-12-08T08:59:57.608387+00:00",
+  "scope_disclaimer": "Trained and evaluated entirely on synthetic data generated by app.dcu.simulator (see generate_dcu_parameter_prediction_data.py) - not a claim of real refinery forecasting accuracy. Independent of the DCU fault RandomForestClassifier."
+}

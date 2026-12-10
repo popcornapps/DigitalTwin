@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, Bell, Activity, FileText, Settings, Database, BrainCircuit, BarChart3, Inbox, TrendingUp, Gauge, Menu, X } from 'lucide-react';
+import { Search, Bell, Activity, FileText, Settings, Database, BrainCircuit, BarChart3, Inbox, TrendingUp, Gauge, Menu, X, Flame, Award } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import Dashboard from './pages/Dashboard';
 import BatchExplorer from './pages/BatchExplorer';
@@ -10,8 +10,17 @@ import AiCopilot from './pages/AiCopilot';
 import ReviewDesk from './pages/ReviewDesk';
 import KpiDeviationPrediction from './pages/KpiDeviationPrediction';
 import SettingsPage from './pages/Settings';
-import { FilterProvider, useFilter, PLANTS, PRODUCTS } from './context/FilterContext';
+import DcuDashboard from './pages/dcu/DcuDashboard';
+import DcuProcessMonitoring from './pages/dcu/DcuProcessMonitoring';
+import DcuDrumCycleExplorer from './pages/dcu/DcuDrumCycleExplorer';
+import DcuAlertInbox from './pages/dcu/DcuAlertInbox';
+import DcuKpiOverview from './pages/dcu/DcuKpiOverview';
+import DcuGoldenCycle from './pages/dcu/DcuGoldenCycle';
+import DcuAiCopilot from './pages/dcu/DcuAiCopilot';
+import DcuSettings from './pages/dcu/DcuSettings';
+import { FilterProvider, useFilter, PLANTS, PRODUCTS, DOMAINS, PHARMA_PERSONAS, DCU_PERSONAS } from './context/FilterContext';
 import { CopilotProvider } from './context/CopilotContext';
+import { DcuCopilotProvider } from './context/DcuCopilotContext';
 
 export const PERSONA_CONFIGS: Record<string, { landingPage: string; visiblePages: string[] }> = {
   'Plant Manager': {
@@ -28,12 +37,38 @@ export const PERSONA_CONFIGS: Record<string, { landingPage: string; visiblePages
   }
 };
 
+// Entirely separate from PERSONA_CONFIGS above - DCU has its own persona set
+// and its own route tree (/dcu/*), reusing only generic UI components.
+export const DCU_PERSONA_CONFIGS: Record<string, { landingPage: string; visiblePages: string[] }> = {
+  'Operations Manager': {
+    landingPage: '/dcu/dashboard',
+    visiblePages: ['/dcu/dashboard', '/dcu/drum-cycles', '/dcu/golden-cycle', '/dcu/alerts', '/dcu/kpis', '/dcu/ai-copilot', '/dcu/settings']
+  },
+  'Panel/Process Operator': {
+    landingPage: '/dcu/process-monitoring',
+    visiblePages: ['/dcu/process-monitoring', '/dcu/drum-cycles', '/dcu/alerts', '/dcu/ai-copilot', '/dcu/settings']
+  },
+  'Process/Quality Engineer': {
+    landingPage: '/dcu/drum-cycles',
+    visiblePages: ['/dcu/drum-cycles', '/dcu/alerts', '/dcu/ai-copilot', '/dcu/settings']
+  }
+};
+
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const location = useLocation();
-  const { selectedPersona } = useFilter();
+  const { selectedPersona, selectedDomain } = useFilter();
   const isActive = (path: string) => location.pathname === path || (path === '/dashboard' && location.pathname === '/');
+  const isDcu = selectedDomain === 'Oil & Gas';
 
-  const navItems = [
+  const navItems = isDcu ? [
+    { name: 'Dashboard', path: '/dcu/dashboard', icon: <BarChart3 size={20} className="shrink-0" /> },
+    { name: 'Process Monitoring', path: '/dcu/process-monitoring', icon: <TrendingUp size={20} className="shrink-0" /> },
+    { name: 'Drum Cycle Explorer', path: '/dcu/drum-cycles', icon: <Database size={20} className="shrink-0" /> },
+    { name: 'Golden Cycle', path: '/dcu/golden-cycle', icon: <Award size={20} className="shrink-0" /> },
+    { name: 'KPIs', path: '/dcu/kpis', icon: <Gauge size={20} className="shrink-0" /> },
+    { name: 'Alert Inbox', path: '/dcu/alerts', icon: <Inbox size={20} className="shrink-0" /> },
+    { name: 'AI Assistant', path: '/dcu/ai-copilot', icon: <BrainCircuit size={20} className="shrink-0" /> },
+  ] : [
     { name: 'Dashboard', path: '/dashboard', icon: <BarChart3 size={20} className="shrink-0" /> },
     { name: 'Batch Explorer', path: '/batch-explorer', icon: <Database size={20} className="shrink-0" /> },
     { name: 'Process Monitoring', path: '/process-monitoring', icon: <TrendingUp size={20} className="shrink-0" /> },
@@ -43,10 +78,13 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
     { name: 'AI Copilot', path: '/ai-copilot', icon: <BrainCircuit size={20} className="shrink-0" /> },
   ];
 
-  const allowedPages = PERSONA_CONFIGS[selectedPersona]?.visiblePages || [];
+  const allowedPages = isDcu
+    ? (DCU_PERSONA_CONFIGS[selectedPersona]?.visiblePages || [])
+    : (PERSONA_CONFIGS[selectedPersona]?.visiblePages || []);
   const filteredNavItems = navItems.filter(item => allowedPages.includes(item.path));
 
-  const showSettings = allowedPages.includes('/settings');
+  const settingsPath = isDcu ? '/dcu/settings' : '/settings';
+  const showSettings = allowedPages.includes(settingsPath);
 
   return (
     <>
@@ -63,8 +101,10 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
       >
         <div className="h-16 flex items-center justify-between px-6 border-b border-gray-200">
           <div className="flex items-center min-w-0">
-            <Activity className="text-blue-600 mr-3 shrink-0" size={24} />
-            <h2 className="text-lg font-bold text-gray-900 tracking-tight truncate">PharmaTwin</h2>
+            {isDcu
+              ? <Flame className="text-orange-600 mr-3 shrink-0" size={24} />
+              : <Activity className="text-blue-600 mr-3 shrink-0" size={24} />}
+            <h2 className="text-lg font-bold text-gray-900 tracking-tight truncate">{isDcu ? 'DigitalTwin' : 'PharmaTwin'}</h2>
           </div>
           <button onClick={onClose} className="lg:hidden text-gray-400 hover:text-gray-600 shrink-0" aria-label="Close menu">
             <X size={20} />
@@ -89,7 +129,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
         </ul>
         {showSettings && (
           <div className="p-4 border-t border-gray-200">
-            <Link to="/settings" onClick={onClose} className={`flex items-center gap-3 px-2 py-2 text-sm font-medium transition-colors min-w-0 ${location.pathname === '/settings' ? 'text-blue-600 font-bold' : 'text-gray-600 hover:text-gray-900'}`}>
+            <Link to={settingsPath} onClick={onClose} className={`flex items-center gap-3 px-2 py-2 text-sm font-medium transition-colors min-w-0 ${location.pathname === settingsPath ? 'text-blue-600 font-bold' : 'text-gray-600 hover:text-gray-900'}`}>
               <Settings size={20} className="shrink-0" /> <span className="truncate">Settings</span>
             </Link>
           </div>
@@ -103,8 +143,11 @@ function Header({ onMenuClick }: { onMenuClick: () => void }) {
   const {
     selectedPlant, setSelectedPlant,
     selectedProduct, setSelectedProduct,
-    selectedPersona, setSelectedPersona
+    selectedPersona, setSelectedPersona,
+    selectedDomain, setSelectedDomain
   } = useFilter();
+  const isDcu = selectedDomain === 'Oil & Gas';
+  const personaOptions = isDcu ? DCU_PERSONAS : PHARMA_PERSONAS;
 
   const { user, logout } = useAuth();
   const displayName = user?.name ?? user?.email ?? 'Signed in user';
@@ -125,19 +168,28 @@ function Header({ onMenuClick }: { onMenuClick: () => void }) {
           <Menu size={22} />
         </button>
         <select
+          value={selectedDomain}
+          onChange={(e) => setSelectedDomain(e.target.value as typeof selectedDomain)}
+          className="bg-gray-50 border border-gray-200 text-sm font-semibold text-gray-700 rounded-md px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer min-w-0 max-w-[9rem] sm:max-w-none"
+        >
+          {DOMAINS.map(d => <option key={d} value={d}>{d}</option>)}
+        </select>
+        <select
           value={selectedPlant}
           onChange={(e) => setSelectedPlant(e.target.value)}
           className="bg-gray-50 border border-gray-200 text-sm text-gray-700 rounded-md px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer min-w-0 max-w-[9rem] sm:max-w-none"
         >
           {PLANTS.map(p => <option key={p} value={p}>{p}</option>)}
         </select>
-        <select
-          value={selectedProduct}
-          onChange={(e) => setSelectedProduct(e.target.value)}
-          className="bg-gray-50 border border-gray-200 text-sm text-gray-700 rounded-md px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer min-w-0 max-w-[9rem] sm:max-w-none hidden sm:block"
-        >
-          {PRODUCTS.map(p => <option key={p} value={p}>{p}</option>)}
-        </select>
+        {!isDcu && (
+          <select
+            value={selectedProduct}
+            onChange={(e) => setSelectedProduct(e.target.value)}
+            className="bg-gray-50 border border-gray-200 text-sm text-gray-700 rounded-md px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer min-w-0 max-w-[9rem] sm:max-w-none hidden sm:block"
+          >
+            {PRODUCTS.map(p => <option key={p} value={p}>{p}</option>)}
+          </select>
+        )}
       </div>
       <div className="flex items-center gap-3 sm:gap-6 shrink-0">
         <div className="hidden md:flex items-center bg-gray-50 border border-gray-200 rounded-md px-3 py-1.5 focus-within:ring-2 focus-within:ring-blue-500">
@@ -181,7 +233,7 @@ function Header({ onMenuClick }: { onMenuClick: () => void }) {
                   Switch Persona
                 </div>
                 <ul className="space-y-0.5 mt-1">
-                  {['Plant Manager', 'Plant Operator', 'Quality Engineer'].map((role) => (
+                  {personaOptions.map((role) => (
                     <li key={role}>
                       <button
                         onClick={() => {
@@ -224,7 +276,7 @@ function Header({ onMenuClick }: { onMenuClick: () => void }) {
 function AppContent() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { selectedPersona } = useFilter();
+  const { selectedPersona, selectedDomain } = useFilter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Close the mobile sidebar automatically on navigation - avoids it staying
@@ -234,22 +286,20 @@ function AppContent() {
   }, [location.pathname]);
 
   useEffect(() => {
-    const config = PERSONA_CONFIGS[selectedPersona];
+    const configs = selectedDomain === 'Oil & Gas' ? DCU_PERSONA_CONFIGS : PERSONA_CONFIGS;
+    const config = configs[selectedPersona];
     if (!config) return;
 
     const currentPath = location.pathname;
 
-    if (currentPath === '/' || currentPath === '/dashboard') {
-      if (selectedPersona !== 'Plant Manager') {
-        navigate(config.landingPage, { replace: true });
-      }
-    } else {
-      const isAllowed = config.visiblePages.includes(currentPath);
-      if (!isAllowed) {
-        navigate(config.landingPage, { replace: true });
-      }
+    if (currentPath === '/') {
+      navigate(config.landingPage, { replace: true });
+      return;
     }
-  }, [selectedPersona, location.pathname, navigate]);
+    if (!config.visiblePages.includes(currentPath)) {
+      navigate(config.landingPage, { replace: true });
+    }
+  }, [selectedDomain, selectedPersona, location.pathname, navigate]);
 
   return (
     <div className="flex h-screen w-full bg-gray-50 font-sans overflow-hidden">
@@ -268,6 +318,14 @@ function AppContent() {
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/review-desk" element={<ReviewDesk />} />
               <Route path="/ai-copilot" element={<AiCopilot />} />
+              <Route path="/dcu/dashboard" element={<DcuDashboard />} />
+              <Route path="/dcu/process-monitoring" element={<DcuProcessMonitoring />} />
+              <Route path="/dcu/drum-cycles" element={<DcuDrumCycleExplorer />} />
+              <Route path="/dcu/golden-cycle" element={<DcuGoldenCycle />} />
+              <Route path="/dcu/kpis" element={<DcuKpiOverview />} />
+              <Route path="/dcu/alerts" element={<DcuAlertInbox />} />
+              <Route path="/dcu/ai-copilot" element={<DcuAiCopilot />} />
+              <Route path="/dcu/settings" element={<DcuSettings />} />
               <Route path="*" element={<div className="max-w-7xl mx-auto"><h2 className="text-xl text-gray-500 text-center mt-20">Page is under construction.</h2></div>} />
             </Routes>
           </div>
@@ -282,7 +340,9 @@ function App() {
     <BrowserRouter>
       <FilterProvider>
         <CopilotProvider>
-          <AppContent />
+          <DcuCopilotProvider>
+            <AppContent />
+          </DcuCopilotProvider>
         </CopilotProvider>
       </FilterProvider>
     </BrowserRouter>

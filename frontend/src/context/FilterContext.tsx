@@ -6,6 +6,13 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 export const PLANTS = ['Hyderabad Plant'];
 export const PRODUCTS = ['Paracetamol 500mg'];
 
+// The two independent processes this app covers - see App.tsx's
+// PERSONA_CONFIGS/DCU_PERSONA_CONFIGS for how each domain's own persona set
+// and routes are kept separate.
+export const DOMAINS = ['Pharma', 'Oil & Gas'] as const;
+export type Domain = typeof DOMAINS[number];
+export const PHARMA_PERSONAS = ['Plant Manager', 'Plant Operator', 'Quality Engineer'];
+export const DCU_PERSONAS = ['Operations Manager', 'Panel/Process Operator', 'Process/Quality Engineer'];
 
 interface FilterContextType {
   selectedPlant: string;
@@ -17,6 +24,8 @@ interface FilterContextType {
   availableBatches: string[];
   selectedPersona: string;
   setSelectedPersona: (val: string) => void;
+  selectedDomain: Domain;
+  setSelectedDomain: (val: Domain) => void;
 }
 
 const FilterContext = createContext<FilterContextType | undefined>(undefined);
@@ -25,6 +34,19 @@ export function FilterProvider({ children }: { children: React.ReactNode }) {
   const [selectedPlant, setSelectedPlant] = useState(PLANTS[0]);
   const [selectedProduct, setSelectedProduct] = useState(PRODUCTS[0]);
   const [selectedPersona, setSelectedPersona] = useState('Plant Manager');
+  const [selectedDomain, setSelectedDomain] = useState<Domain>('Pharma');
+
+  // Switching domain resets persona to that domain's own default - Pharma
+  // and Oil & Gas have entirely separate persona sets (see PHARMA_PERSONAS/
+  // DCU_PERSONAS above), so a persona name from one domain is never valid
+  // when the other is selected.
+  const prevDomain = React.useRef(selectedDomain);
+  useEffect(() => {
+    if (prevDomain.current !== selectedDomain) {
+      setSelectedPersona(selectedDomain === 'Oil & Gas' ? DCU_PERSONAS[0] : PHARMA_PERSONAS[0]);
+      prevDomain.current = selectedDomain;
+    }
+  }, [selectedDomain]);
 
   // Generate dummy batches based on plant and product strings to ensure they are unique
   const generateBatches = (plant: string, product: string) => {
@@ -67,7 +89,8 @@ export function FilterProvider({ children }: { children: React.ReactNode }) {
         selectedProduct, setSelectedProduct,
         selectedBatch, setSelectedBatch,
         availableBatches,
-        selectedPersona, setSelectedPersona
+        selectedPersona, setSelectedPersona,
+        selectedDomain, setSelectedDomain
       }}
     >
       {children}

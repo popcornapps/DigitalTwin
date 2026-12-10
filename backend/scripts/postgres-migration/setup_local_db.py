@@ -45,6 +45,15 @@ SCHEMA_FILES = [
     'schema_synthetic_kpi_golden_final.sql',
     'schema_synthetic_kpi_training_dataset_12param.sql',
     'schema_training_dataset_12param.sql',
+    # DCU (Delayed Coker Unit): fully independent tables, no FKs into any of
+    # the Pharma tables above - see backend/app/dcu/ and its own schema
+    # files' header comments. schema_dcu_core.sql first since the other DCU
+    # files FK into dcu_drum_cycles.
+    'schema_dcu_core.sql',
+    'schema_dcu_lab_results.sql',
+    'schema_dcu_kpi_history.sql',
+    'schema_dcu_alerts.sql',
+    'schema_dcu_ml_predictions.sql',
 ]
 
 

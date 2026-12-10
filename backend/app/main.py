@@ -21,9 +21,11 @@ from fastapi.staticfiles import StaticFiles
 
 from app.auth import get_current_user
 from app.config import CORS_ORIGINS
+from app.dcu import scheduler as dcu_scheduler
+from app.dcu.registry import dcu_registry, reset_live_simulation_data
 from app.live import scheduler as live_scheduler
 from app.live import service as live_service
-from app.routers import alerts, auth as auth_router, batch_kpis, batches, copilot, kpi_prediction, live_batches, parameters, settings
+from app.routers import alerts, auth as auth_router, batch_kpis, batches, copilot, dcu as dcu_router, kpi_prediction, live_batches, parameters, settings
 from app.state import app_state
 
 # Populated only in the single-container Docker build (see Dockerfile), which
@@ -37,10 +39,25 @@ async def lifespan(_app: FastAPI):
     app_state.load()  # model (~400MB) + reference data loaded once, held for the process lifetime
     live_service.seed_default_batches()  # 4 default running batches, spread across old + new parameters
     tick_task = live_scheduler.start()
+    # Clears previous live DCU simulation data (telemetry/cycles/KPI history/
+    # alerts/ML predictions) before reseeding - same "start fresh every real
+    # process lifetime" spirit as seed_default_batches() above. Preserves the
+    # Golden Cycle, its candidate pool, DCU unit identities, and every ML
+    # training dataset - see reset_live_simulation_data's own docstring. Only
+    # ever called from here (real server startup), never from seed_defaults()
+    # itself or any standalone script/test.
+    reset_live_simulation_data()
+    dcu_registry.seed_defaults()  # Furnace-01, Fractionator-01, Drum-A, Drum-B - independent of the Pharma seeding above
+    dcu_tick_task = dcu_scheduler.start()
     yield
     tick_task.cancel()
+    dcu_tick_task.cancel()
     try:
         await tick_task
+    except asyncio.CancelledError:
+        pass
+    try:
+        await dcu_tick_task
     except asyncio.CancelledError:
         pass
 
@@ -79,6 +96,7 @@ app.include_router(alerts.router, dependencies=protected)
 app.include_router(settings.router, dependencies=protected)
 app.include_router(kpi_prediction.router, dependencies=protected)
 app.include_router(copilot.router, dependencies=protected)
+app.include_router(dcu_router.router, dependencies=protected)
 
 
 @app.get('/api/health')
